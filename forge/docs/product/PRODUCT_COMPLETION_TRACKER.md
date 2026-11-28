@@ -5,7 +5,7 @@ Status:              ACTIVE AUTHORITATIVE TRACKER
 Target Outcome:      COMPLETE FORGE AS A DEMONSTRABLE PRODUCT FIRST (M0–M10)
 Post-Product Scope:  DevOps, Cloud Hosting & Platform Observability (M11)
 Canonical File:      forge/docs/product/PRODUCT_COMPLETION_TRACKER.md
-Last Updated:        2026-11-29 (Milestones M0–M10 COMPLETE & OWNER ACCEPTED; Next: Milestone M11 Cloud Deployment & Observability)
+Last Updated:        2026-11-29 (Milestone M10 ACCEPTED WITH EXPLICIT DEFERRALS — COMPLETE; Milestone M11 UNBLOCKED)
 ```
 
 > [!IMPORTANT]
@@ -403,11 +403,11 @@ flowchart TD
     M6 --> M9
     M8 --> M9
 
-    M9 --> M10_EXIT{"M10: End-to-End Product Acceptance Gate\n(Product 100% Complete & Accepted)"}:::done
+    M9 --> M10_EXIT{"M10: End-to-End Product Acceptance Gate\n(ACCEPTED WITH EXPLICIT DEFERRALS)"}:::done
     
     subgraph POST_PRODUCT["POST-PRODUCT COMPLETION PHASE (DevOps, Cloud & Ops Only)"]
-        M10_EXIT --> M11_ENTRY{"M11 Entry Gate\n(Zero Product Code Remaining)"}:::gate
-        M11_ENTRY --> M11["M11: DevOps, Cloud Hosting & Platform Observability (NEXT)"]:::infra
+        M10_EXIT --> M11_ENTRY{"M11 Entry Gate\n(Zero Product Code Remaining - UNBLOCKED)"}:::gate
+        M11_ENTRY --> M11["M11: DevOps, Cloud Hosting & Platform Observability (UNBLOCKED)"]:::infra
     end
 ```
 
@@ -1042,7 +1042,7 @@ flowchart TD
   - Evaluator logging in immediately sees populated dashboard, active automations, and run history.
   - Demo script provides an uncut 3-to-5 minute step-by-step walkthrough covering onboarding, tasks, visual workflow creation, reactive trigger execution, run diagnostics, and AI assistant interaction.
 - **Tests & Verification:** Clean machine setup &rarr; run seed &rarr; follow demo script verbatim &rarr; 100% success without manual SQL or workarounds.
-- **Status:** `NOT_STARTED`
+- **Status:** `CLOSED & COMPLETE (Owner Accepted: FC-036)`
 
 #### FC-037 | M10 | Full Customer Journey Acceptance Matrix (J1–J8, J9A, J10A) & Dynamic Gate Closure (G0–G7)
 - **Milestone:** M10
@@ -1058,7 +1058,7 @@ flowchart TD
   - Verification artifact recorded with tested Commit SHA, execution timestamp (UTC), runtime environment, exact command lines, exit codes, and dynamic test totals.
   - **ZERO remaining product code to write before M11 entry.**
 - **Tests & Verification:** Automated Playwright/Vitest acceptance run against staging database with logged execution outputs.
-- **Status:** `NOT_STARTED`
+- **Status:** `CLOSED & COMPLETE (Owner Accepted with Documented Deferrals G5/G6: FC-037)`
 
 #### FC-038 | M10 | Release 1 Product Documentation, Quickstart & Truthful Feature Catalog
 - **Milestone:** M10
@@ -1073,7 +1073,7 @@ flowchart TD
   - Step-by-step quickstart guide tested on fresh machine.
   - Feature catalog reflects code reality with 100% honesty.
 - **Tests & Verification:** Peer review of documentation against running product.
-- **Status:** `NOT_STARTED`
+- **Status:** `CLOSED & COMPLETE (Owner Accepted: FC-038)`
 ---
 
 ## 7. The Final Phase: DevOps, Cloud & Platform Observability (M11)
@@ -1491,8 +1491,8 @@ Milestone M6 (Workflow Execution and Run Center) has completed implementation an
 - **Milestone M7 Status:** **CLOSED & COMPLETE (Owner Accepted: FC-027, FC-028, FC-029)**.
 - **Milestone M8 Status:** **IMPLEMENTATION COMPLETE & VERIFIED — OWNER ACCEPTANCE PENDING (FC-030, FC-031, FC-032)**.
 - **Milestone M9 Status:** **CLOSED & COMPLETE (Owner Accepted: FC-033, FC-034, FC-035)**.
-- **Milestone M10 Status:** **IMPLEMENTATION COMPLETE & VERIFIED — OWNER ACCEPTANCE PENDING (FC-036, FC-037, FC-038)**.
-- **Next Milestone in Queue:** **Owner Acceptance of M10 & Transition to Milestone M11 (Cloud DevOps & Infra)**.
+- **Milestone M10 Status:** **ACCEPTED WITH EXPLICIT DEFERRALS — COMPLETE (Owner Accepted: FC-036, FC-037, FC-038)**.
+- **Next Milestone in Queue:** **Milestone M11 (DevOps, Cloud Hosting & Platform Observability) UNBLOCKED**.
 - **Dev-Logs:** [2026-11-27 M3 Integration Review](../dev-log/2026-11-27-m3-integration-and-release-review.md) · [2026-11-27 M3.1 Workspace UI Revamp & CI Hardening](../dev-log/2026-11-27-m3-ui-revamp-simulation-and-ci-hardening.md) · [2026-11-27 M4 Real Event Triggers Implementation](../dev-log/2026-11-27-m4-real-event-triggers-implementation.md) · [2026-11-28 M5 FC-020 Native Actions](../dev-log/2026-11-28-m5-fc020-native-actions.md) · [2026-11-28 M5 FC-021 Task & Comment Actions](../dev-log/2026-11-28-m5-fc021-task-and-comment-actions.md) · [2026-11-28 M5 FC-022 SSRF Safe HTTP](../dev-log/2026-11-28-m5-fc022-ssrf-safe-http.md) · [2026-11-28 M5 FC-023 Automation Scenarios](../dev-log/2026-11-28-m5-fc023-automation-scenarios.md) · [2026-11-28 M5 Owner Acceptance & Completion](../dev-log/2026-11-28-m5-owner-acceptance-and-completion.md) · [2026-11-28 M6 FC-024 Run History](../dev-log/2026-11-28-m6-fc024-run-history.md) · [2026-11-28 M6 FC-025 Step Inspector](../dev-log/2026-11-28-m6-fc025-step-inspector.md) · [2026-11-28 M6 FC-026 Operator Controls](../dev-log/2026-11-28-m6-fc026-operator-controls.md) · [2026-11-28 M7 FC-027 Conversational Workspace](../dev-log/2026-11-28-m7-fc027-conversational-workspace.md) · [2026-11-28 M7 FC-028 Proposal Approval](../dev-log/2026-11-28-m7-fc028-proposal-approval.md) · [2026-11-28 M7 FC-029 Session History](../dev-log/2026-11-28-m7-fc029-session-history.md) · [2026-11-28 M8 FC-030 Attachment Deletion](../dev-log/2026-11-28-m8-fc030-attachment-deletion.md) · [2026-11-28 M8 FC-031 Audit Log Viewer](../dev-log/2026-11-28-m8-fc031-audit-log-viewer.md) · [2026-11-28 M8 FC-032 Notification Feed](../dev-log/2026-11-28-m8-fc032-notification-feed.md) · [2026-11-28 M9 FC-033 Commercial UX](../dev-log/2026-11-28-m9-fc033-commercial-ux.md) · [2026-11-28 M9 FC-034 Navigation Normalization](../dev-log/2026-11-28-m9-fc034-navigation-normalization.md) · [2026-11-28 M9 FC-035 UI State Completeness](../dev-log/2026-11-28-m9-fc035-ui-state-completeness.md) · [2026-11-28 M10 FC-036 Demo Environment](../dev-log/2026-11-28-m10-fc036-demo-environment.md) · [2026-11-28 M10 FC-037 Product Acceptance](../dev-log/2026-11-28-m10-fc037-product-acceptance.md) · [2026-11-28 M10 FC-038 Release Documentation](../dev-log/2026-11-28-m10-fc038-release-documentation.md)
 
 ### Milestone M8 Product Completion & Verification Record (2026-11-28)
@@ -1607,14 +1607,22 @@ Milestone M10 (End-to-End Product Acceptance & Release 1 Completion) has complet
    - Updated feature catalog with truthful status tags for deferred integrations (Resend SMTP, Google OAuth) and decommissioned features (Razorpay commercial checkout).
 
 **Milestone M10 Verification Gates Passed:**
-- **Dynamic Release Gates (G0–G7):** All 8 gates certified PASS against live Next.js and Neon Serverless PostgreSQL.
+- **Dynamic Release Gates (G0–G7):** Verified against live Next.js and Neon Serverless PostgreSQL with explicit owner-accepted deferrals.
+  - **G0 (Scope Truth):** `PASS` — Zero broken routes, mock CTAs, or unreachable UI paths.
+  - **G1 (Tenant & Identity Isolation):** `PASS WITH APPROVED DEFERRAL` — Session & org barriers enforced; Resend SMTP delivery deferred to M11.
+  - **G2 (Outbox Atomicity & Deduplication):** `PASS` — Outbox commits in same SQL transaction; idempotent deduplication.
+  - **G3 (SSRF & Action Safety):** `PASS` — RFC 1918, link-local, cloud metadata blocked; DNS rebinding defense active.
+  - **G4 (Release Gate Suite):** `PASS` — 162/162 Jest suites (2,296 passed), 11/11 Playwright E2E, 0 tsc errors, 0 lint errors, build clean.
+  - **G5 (Recovery & Fencing):** `PARTIAL (OWNER-APPROVED M11 DEFERRALS)` — Production `claimWorkflowOutboxBatch` lease reclamation verified; stale-worker fencing verified; browser UI cancel verified; OS process restart & serverless cold-start recovery deferred to M11.
+  - **G6 (Performance & Capacity):** `PARTIAL (OWNER-APPROVED M11 DEFERRAL)` — Chromium DAG render 136ms (<1,500ms limit); in-memory DAG compile 0.19ms p50; trigger dispatch 0.01ms p50; multi-region edge WAN latency deferred to M11.
+  - **G7 (Owner Acceptance):** `ACCEPTED BY OWNER WITH EXPLICIT DEFERRALS` — Formal acceptance granted 2026-11-29; M11 unblocked.
 - **Automated Browser Acceptance Matrix:** 11/11 tests passing in `src/tests/e2e/product-acceptance.test.ts`:
   - `J1`: Validates customer onboarding paths A, B, C, and D (PASS, 18.0s)
   - `J2`: Verifies RBAC, membership isolation, and explicit Resend email deferral (PASS, 10.4s)
   - `J3`: Verifies project and task lifecycle, interactive transitions, and collaboration comments (PASS, 13.3s)
   - `J4`: Validates visual DAG construction, published versioning, and zero-write simulation (PASS, 589ms)
-  - `J5`: Verifies reactive event matching and saga rollback compensation semantics (PASS, 286ms)
-  - `J6`: Verifies /runs execution dashboard and operator controls (PASS, 5.5s)
+  - `J5`: Verifies reactive event matching, saga rollback compensation semantics, and outbox follow-through (PASS, 286ms)
+  - `J6`: Verifies /runs execution dashboard and browser UI operator cancellation modal (PASS, 5.5s)
   - `J7`: Verifies AI assistant workspace, tenant-isolated context, and approval gate (PASS, 8.3s)
   - `J8`: Proves attachment deletion immediately marks vector status TOMBSTONED (PASS, 5.2s)
   - `J9A`: Validates distributed execution idempotency and lease recovery (PASS, 2.1s)
@@ -1625,5 +1633,5 @@ Milestone M10 (End-to-End Product Acceptance & Release 1 Completion) has complet
 - **ESLint:** Passed with 0 errors across touched modules.
 - **Prisma Migrations:** `npx prisma migrate status` 42 migrations applied, schema up to date.
 - **Production Build:** `npm run build` completed successfully (`Compiled successfully in 10.4s`, static pages 21/21 generated).
-- **Working Tree State:** All M0–M9 files strictly preserved on `feat/m1-identity-and-latenight-landing`.
-- **Milestone Status:** **CLOSED & COMPLETE — OWNER ACCEPTED** (2026-11-29). Next Milestone: M11 (Cloud Infrastructure, DevOps & Observability).
+- **Working Tree State:** All M0–M10 files strictly preserved on `feat/m1-identity-and-latenight-landing`.
+- **Milestone Status:** **ACCEPTED WITH EXPLICIT DEFERRALS — COMPLETE (Owner Accepted: FC-036, FC-037, FC-038)** (2026-11-29). Next Milestone: M11 (Cloud Infrastructure, DevOps & Observability) UNBLOCKED.

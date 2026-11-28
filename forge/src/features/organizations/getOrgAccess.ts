@@ -6,8 +6,13 @@ export async function getOrgAccess(orgSlug: string) {
   const userId = session?.user?.id;
   if (!userId) return null;
 
-  const organization = await db.organization.findUnique({
-    where: { slug: orgSlug },
+  const organization = await db.organization.findFirst({
+    where: {
+      OR: [
+        { slug: orgSlug },
+        { id: orgSlug },
+      ],
+    },
     select: {
       id: true,
       name: true,
