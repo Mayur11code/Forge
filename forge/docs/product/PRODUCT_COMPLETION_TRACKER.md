@@ -396,18 +396,18 @@ flowchart TD
     M2 --> M7["M7: Unified AI Experience (ACCEPTED)"]:::done
     M3 --> M7
     M6 --> M7
-    M7 --> M8["M8: Files, Search & Logs (NEXT)"]:::product
+    M7 --> M8["M8: Files, Search & Logs (ACCEPTED)"]:::done
     M2 --> M8
     M6 --> M8
-    M1 --> M9["M9: Settings & Usability"]:::product
+    M1 --> M9["M9: Settings & Usability (ACCEPTED)"]:::done
     M6 --> M9
     M8 --> M9
 
-    M9 --> M10_EXIT{"M10: End-to-End Product Acceptance Gate\n(Product 100% Complete & Verified)"}:::gate
+    M9 --> M10_EXIT{"M10: End-to-End Product Acceptance Gate\n(Product 100% Complete & Accepted)"}:::done
     
     subgraph POST_PRODUCT["POST-PRODUCT COMPLETION PHASE (DevOps, Cloud & Ops Only)"]
-        M10_EXIT --> M11_ENTRY{"M11 Entry Gate\n(Zero Product Code Remaining)"}:::infra
-        M11_ENTRY --> M11["M11: DevOps, Cloud Hosting & Platform Observability"]:::infra
+        M10_EXIT --> M11_ENTRY{"M11 Entry Gate\n(Zero Product Code Remaining)"}:::gate
+        M11_ENTRY --> M11["M11: DevOps, Cloud Hosting & Platform Observability (NEXT)"]:::infra
     end
 ```
 
@@ -1314,25 +1314,25 @@ flowchart TD
     classDef infra fill:#451a03,stroke:#f59e0b,stroke-width:2px,color:#fff;
 
     FC001["FC-001: Tracker Authority"]:::done --> FC002["FC-002: Registration /signup"]:::done
-    FC001 --> FC033["FC-033: Decommission Razorpay"]:::norm
+    FC001 --> FC033["FC-033: Decommission Razorpay"]:::done
     
     FC002 --> FC003["FC-003: Org Onboarding"]:::done
     FC002 --> FC007["FC-007: Profile & Settings"]:::done
     
     FC003 --> FC004["FC-004: Org Switcher"]:::done
     FC003 --> FC005["FC-005: Member RBAC"]:::done
-    FC003 --> FC006["FC-006: Resend Invites (Delivery Deferred)"]:::norm
+    FC003 --> FC006["FC-006: Resend Invites (Delivery Deferred)"]:::done
     FC003 --> FC008["FC-008: Project Lifecycle"]:::done
     
-    FC004 --> FC034["FC-034: Navigation Audit"]:::norm
+    FC004 --> FC034["FC-034: Navigation Audit"]:::done
     FC005 --> FC009["FC-009: Task Status Transitions"]:::done
     FC008 --> FC009
     FC008 --> FC012["FC-012: Canvas Authoring"]:::done
     
     FC009 --> FC010["FC-010: Task Comments"]:::done
     FC009 --> FC011["FC-011: Task Filters/Search"]:::done
-    FC009 --> FC027["FC-027: AI Assistant /ai"]:::crit
-    FC009 --> FC030["FC-030: File Vector Tombstone"]:::norm
+    FC009 --> FC027["FC-027: AI Assistant /ai"]:::done
+    FC009 --> FC030["FC-030: File Vector Tombstone"]:::done
     
     FC012 --> FC013["FC-013: Node Property Drawer"]:::done
     FC012 --> FC027
@@ -1356,33 +1356,33 @@ flowchart TD
     FC021 --> FC023
     
     FC024 --> FC025["FC-025: Step Inspector Drawer"]:::done
-    FC024 --> FC031["FC-031: Audit Log Viewer"]:::norm
+    FC024 --> FC031["FC-031: Audit Log Viewer"]:::done
     FC024 --> FC034
-    FC024 --> FC036["FC-036: Seed Demo forge-demo"]:::norm
+    FC024 --> FC036["FC-036: Seed Demo forge-demo"]:::done
     
     FC025 --> FC026["FC-026: Operator Controls Retry/Cancel"]:::done
     
-    FC006 --> FC032["FC-032: Notification Feed"]:::norm
+    FC006 --> FC032["FC-032: Notification Feed"]:::done
     FC026 --> FC032
     
-    FC027 --> FC028["FC-028: Tool Proposal Cards"]:::norm
-    FC027 --> FC029["FC-029: Chat Session Drawer"]:::norm
+    FC027 --> FC028["FC-028: Tool Proposal Cards"]:::done
+    FC027 --> FC029["FC-029: Chat Session Drawer"]:::done
     FC027 --> FC036
     
     FC031 --> FC034
-    FC034 --> FC035["FC-035: Loading/Empty/Error UI"]:::norm
+    FC034 --> FC035["FC-035: Loading/Empty/Error UI"]:::done
     
     FC023 --> FC036
-    FC036 --> FC038["FC-038: Product Documentation"]:::crit
+    FC036 --> FC038["FC-038: Product Documentation"]:::done
     
-    FC035 --> FC037["FC-037: Dynamic Gate G4 & Full Journeys"]:::crit
+    FC035 --> FC037["FC-037: Dynamic Gate G4 & Full Journeys"]:::done
     FC026 --> FC037
     FC037 --> FC038
     
-    FC038 --> M10_EXIT{"M10 PRODUCT COMPLETE EXIT GATE\n(Product Complete & Verified)"}:::gate
+    FC038 --> M10_EXIT{"M10 PRODUCT COMPLETE EXIT GATE\n(Product Complete & Accepted)"}:::done
     
     subgraph POST_PRODUCT_INFRA["Milestone M11: DevOps, Cloud Hosting & Platform Ops"]
-        M10_EXIT --> FC039["FC-039: Cloud Architecture & Managed Infra"]:::infra
+        M10_EXIT --> FC039["FC-039: Cloud Architecture & Managed Infra (NEXT)"]:::infra
         FC039 --> FC040["FC-040: Production CI/CD & Migration Safety"]:::infra
         FC039 --> FC041["FC-041: Platform Telemetry & Alerting"]:::infra
         FC040 --> FC042["FC-042: Disaster Recovery & DR Runbooks"]:::infra
