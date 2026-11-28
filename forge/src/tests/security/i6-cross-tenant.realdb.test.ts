@@ -45,6 +45,17 @@ jest.mock("@/lib/auth/auth", () => ({ auth: jest.fn() }));
 jest.mock("@/lib/workflow/execution/evaluator", () => ({
   advanceWorkflow: jest.fn(),
 }));
+jest.mock("@/lib/security/rate-limit", () => {
+  const actual = jest.requireActual("@/lib/security/rate-limit");
+  return {
+    ...actual,
+    checkRateLimit: jest.fn().mockResolvedValue({
+      allowed: true,
+      status: 200,
+      headers: {},
+    }),
+  };
+});
 
 import { db } from "@/lib/prisma/db";
 import { auth } from "@/lib/auth/auth";
