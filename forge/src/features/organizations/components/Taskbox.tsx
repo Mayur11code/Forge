@@ -7,6 +7,7 @@ import TaskCard from "@/features/organizations/components/TaskCard";
 import TaskFilters, { TaskFilterMember } from "@/features/tasks/components/TaskFilters";
 import { createTask } from "@/app/actions/Tasks/createTask";
 import { Layers } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 type ProjectModeProps = {
   mode: "project";
@@ -139,13 +140,11 @@ export default function TaskBox(props: TaskBoxProps) {
 
           {/* Task Grid */}
           {optimisticTasks.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-zinc-800 p-12 text-center">
-              <Layers className="w-8 h-8 text-zinc-600 mx-auto mb-3" />
-              <p className="text-sm font-medium text-zinc-300">No tasks found</p>
-              <p className="text-xs text-zinc-500 mt-1">
-                Try adjusting your search query, priority, or status filters.
-              </p>
-            </div>
+            <EmptyState
+              icon={Layers}
+              title="No tasks found"
+              description="Try adjusting your search query, priority, or status filters, or create a new task above."
+            />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pt-2">
               {optimisticTasks.map((task) => (

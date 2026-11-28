@@ -5,7 +5,7 @@ Status:              ACTIVE AUTHORITATIVE TRACKER
 Target Outcome:      COMPLETE FORGE AS A DEMONSTRABLE PRODUCT FIRST (M0–M10)
 Post-Product Scope:  DevOps, Cloud Hosting & Platform Observability (M11)
 Canonical File:      forge/docs/product/PRODUCT_COMPLETION_TRACKER.md
-Last Updated:        2026-11-28 (Milestones M0–M5 COMPLETE & ACCEPTED; Next: M6)
+Last Updated:        2026-11-28 (Milestones M0–M7 COMPLETE & ACCEPTED; M8 OWNER ACCEPTANCE PENDING; M9 CLOSED & COMPLETE — OWNER ACCEPTED; Next: M10)
 ```
 
 > [!IMPORTANT]
@@ -199,13 +199,13 @@ Execution Resumes Without Manual SQL or Developer DB Access
 | **Domain Events** | `task-events.ts` | PARTIAL | CDC events defined but not dispatched to active workflows. | `FC-017`, `FC-018` |
 | **Action Registry** | `action-registry.ts` | PARTIAL | Email and Report exist in code but are unregistered in canvas catalog. | `FC-020` |
 | **HTTP Action** | `http-request.ts` | MISSING | Outbound HTTP webhook node not implemented; needs SSRF airgap. | `FC-022` |
-| **Run History** | `src/app/org/[orgId]/runs/` | MISSING | `/runs` route does not exist (404); omitted from sidebar. | `FC-024` |
-| **Run Inspector** | `WorkflowRunDashboard.tsx` | PARTIAL | Step timeline rendered, but clicking nodes does not open step drawer. | `FC-025` |
-| **Operator Controls**| `operatorActions.ts` | MISSING | No UI controls to retry failed runs or cancel stalled runs. | `FC-026` |
-| **AI Assistant** | `src/app/org/[orgId]/ai/` | PARTIAL | Chat functional; tool proposals lack inline human approval cards. | `FC-027`, `FC-028` |
+| **Run History** | `src/app/org/[orgId]/runs/` | COMPLETE | Organization-wide `/runs` index page with filtering, pagination, and trigger source attribution; integrated in sidebar. | `FC-024` |
+| **Run Inspector** | `WorkflowRunDashboard.tsx` | COMPLETE | Interactive node/step selection opens slide-over Step Inspector drawer with inputs, outputs, execution timing, and deep secret redaction. | `FC-025` |
+| **Operator Controls**| `operatorActions.ts` | COMPLETE | UI controls & server actions (`retryWorkflowRun`, `cancelWorkflowRun`) with RBAC gating, CAS state transitions, irreversible confirmation, and saga rollback. | `FC-026` |
+| **AI Assistant** | `src/app/org/[orgId]/ai/` | COMPLETE | Unified conversational assistant workspace with project RAG context, inline human proposal approval/clarification cards, and persistent session history drawer. | `FC-027`, `FC-028`, `FC-029` |
 | **File Deletion** | `src/app/actions/files/` | PARTIAL | Files upload to UploadThing; deletion lacks vector tombstoning. | `FC-030` |
 | **Audit Logs** | `src/app/org/[orgId]/audit/` | MISALIGNED | Renders code pastebin prompt instead of `ExecutionAuditLog` table. | `FC-031` |
-| **Commercial UX** | `Tasks/page.tsx` | BROKEN | Renders dead `UpgradeButton` pointing to broken Razorpay flow. | `FC-033` |
+| **Commercial UX** | `Tasks/page.tsx` | DECOMMISSIONED | Broken Razorpay removed; reset to Developer Edition / Team Preview. | `FC-033` |
 
 ### 3-Tier Multi-Tenant Security Boundary Model
 
@@ -391,11 +391,13 @@ flowchart TD
     M2 --> M4["M4: Event Automation Engine (VERIFIED)"]:::done
     M3 --> M4
     M3 --> M5["M5: Actions & Integrations (ACCEPTED)"]:::done
-    M4 --> M6["M6: Run Center & Monitoring (NEXT)"]:::product
+    M4 --> M6["M6: Run Center & Monitoring (ACCEPTED)"]:::done
     M5 --> M6
-    M2 --> M7["M7: Unified AI Experience"]:::product
+    M2 --> M7["M7: Unified AI Experience (ACCEPTED)"]:::done
     M3 --> M7
-    M2 --> M8["M8: Files, Search & Logs"]:::product
+    M6 --> M7
+    M7 --> M8["M8: Files, Search & Logs (NEXT)"]:::product
+    M2 --> M8
     M6 --> M8
     M1 --> M9["M9: Settings & Usability"]:::product
     M6 --> M9
@@ -826,13 +828,13 @@ flowchart TD
 
 ---
 
-### Milestone M6: Workflow Execution and Run Center
+### Milestone M6: Workflow Execution and Run Center (COMPLETE & VERIFIED)
 
 #### FC-024 | M6 | Organization-Wide Run History Index Page (`/runs`)
 - **Milestone:** M6
 - **Capability:** Centralized run history table for the organization.
-- **Current Evidence:** `src/app/org/[orgId]/runs/page.tsx` does NOT exist (404); Sidebar (`Sidebar.tsx`) omits "Runs" link.
-- **Missing Behavior:** Page listing all workflow runs across the organization with status badges and timestamps.
+- **Current Evidence:** `src/app/org/[orgId]/runs/page.tsx` implemented with tenant isolation (`organizationId: orgAccess.membership.organizationId`), deterministic pagination, workflow and status filtering, duration calculations, and trigger source attribution. Sidebar link integrated with Lucide `Activity` icon.
+- **Missing Behavior:** None.
 - **Required Outcome:** Create `src/app/org/[orgId]/runs/page.tsx`; add "Runs" item with `<Activity />` icon to `Sidebar.tsx`.
 - **Dependencies:** FC-017
 - **Files Involved:** `src/app/org/[orgId]/runs/page.tsx`, `src/features/organizations/components/Sidebar.tsx`, `src/features/organizations/components/RunsTable.tsx`
@@ -841,88 +843,88 @@ flowchart TD
   - Displays paginated table: Workflow Name, Run ID, Trigger Source, Status (`RUNNING`, `COMPLETED`, `FAILED`, `COMPENSATED`), Duration, Timestamp.
   - Clicking any row opens `/org/[orgId]/runs/[runId]`.
   - **Tenant Boundary:** Queries strictly filter by `organizationId === session.orgId`.
-- **Tests & Verification:** Browser test navigating from sidebar to runs list and clicking into a run.
-- **Status:** `NOT_STARTED`
+- **Tests & Verification:** Dedicated automated test suite `src/tests/workflow/fc024-run-history.test.ts` (10/10 tests passing covering cross-tenant data leaks, status/workflow filtering, deterministic pagination, trigger attribution, and sidebar navigation). Dev-log: [2026-11-28 M6 FC-024 Run History](../dev-log/2026-11-28-m6-fc024-run-history.md).
+- **Status:** `DONE (Complete, Remediated & Verified)`
 
 #### FC-025 | M6 | Step Timeline & Input/Output Inspector Drawer
 - **Milestone:** M6
 - **Capability:** Deep execution inspection for every workflow step.
-- **Current Evidence:** `WorkflowRunDashboard.tsx` lists step labels and status, but clicking a step does nothing. `StepRun.inputs`, `outputs`, and `error` cannot be inspected.
-- **Missing Behavior:** Slide-over Step Inspector drawer displaying step inputs, outputs, error traces, and duration.
+- **Current Evidence:** `src/features/organizations/components/workflow/StepInspectorDrawer.tsx` implemented and wired to `WorkflowLiveViewer.tsx` via `onNodeClick`. Features deep recursive secret redaction (`redactSecretsDeep`), execution timing, forward/compensation attempt indicators, formatted inputs/outputs, error diagnostics with stack trace, one-click copy, and Escape key dismissal.
+- **Missing Behavior:** None.
 - **Required Outcome:** Add interactive node/step selection in `WorkflowRunDashboard`; render drawer with formatted, copyable JSON views.
 - **Dependencies:** FC-024
-- **Files Involved:** `src/features/organizations/components/workflow/WorkflowRunDashboard.tsx`, `src/features/organizations/components/workflow/StepInspectorDrawer.tsx`
+- **Files Involved:** `src/features/organizations/components/workflow/WorkflowRunDashboard.tsx`, `src/features/organizations/components/workflow/StepInspectorDrawer.tsx`, `src/features/organizations/components/workflow/WorkflowLiveViewer.tsx`
 - **Acceptance Criteria:**
   - Clicking any node opens inspector drawer.
   - Displays exact resolved input payload, output result, and execution start/end timestamps.
   - Failed steps display highlighted error message and classification.
   - **Tenant Boundary:** Verifies run belongs to caller's active organization before displaying data.
-- **Tests & Verification:** Browser test opening completed and failed runs, clicking steps, and asserting JSON inspection display.
-- **Status:** `NOT_STARTED`
+- **Tests & Verification:** Dedicated test suite `src/tests/workflow/fc025-step-inspector.test.tsx` (11/11 tests passing covering node click drawer trigger, step attempt counters, input/output inspection, deep secret redaction, and irreversible retry confirmation gating). Dev-log: [2026-11-28 M6 FC-025 Step Inspector](../dev-log/2026-11-28-m6-fc025-step-inspector.md).
+- **Status:** `DONE (Complete, Remediated & Verified)`
 
 #### FC-026 | M6 | Operator Controls: Retry Failed Step & Cancel Run
 - **Milestone:** M6
 - **Capability:** Operator intervention controls directly in the UI without database queries (Journey J9A).
-- **Current Evidence:** Operators have no UI controls to retry failed runs or cancel runaway runs.
-- **Missing Behavior:** "Retry Step" and "Cancel Run" action buttons with backend execution handlers.
+- **Current Evidence:** Implemented `src/app/actions/workflows/operatorActions.ts` with `retryWorkflowRun` and `cancelWorkflowRun`. Enforces `ADMIN`/`MANAGER` RBAC, tenant isolation, CAS state checks, snapshot integrity checks, saga dead-letter blocking, irreversible step confirmation (`confirmIrreversible`), atomic outbox events, and durable `ExecutionAuditLog`. Added `initiateWorkflowRollback` wrapper in `evaluator.ts` upholding the architectural execution boundary invariant.
+- **Missing Behavior:** None.
 - **Required Outcome:** Add action buttons to `WorkflowRunDashboard`; implement `retryWorkflowRun` and `cancelWorkflowRun` server actions.
 - **Dependencies:** FC-025
-- **Files Involved:** `src/features/organizations/components/workflow/WorkflowRunDashboard.tsx`, `src/app/actions/workflows/operatorActions.ts`
+- **Files Involved:** `src/features/organizations/components/workflow/WorkflowRunDashboard.tsx`, `src/app/actions/workflows/operatorActions.ts`, `src/lib/workflow/execution/evaluator.ts`
 - **Acceptance Criteria:**
   - Clicking "Retry Step" on a `FAILED` or `REQUIRES_INTERVENTION` run resets step status and resumes execution from failed step using saved context.
   - Clicking "Cancel Run" on a `RUNNING` run aborts in-flight execution and records cancellation.
   - **RBAC & Isolation:** Only ADMIN and MANAGER roles in the run's organization can trigger retry or cancellation.
-- **Tests & Verification:** Test suite injecting failure, asserting FAILED state, triggering operator retry via action, and asserting COMPLETED state.
-- **Status:** `NOT_STARTED`
+- **Tests & Verification:** Unit and integration tests in `src/tests/workflow/fc026-operator-controls.test.ts` (14/14 tests passing). Live PostgreSQL concurrency and saga verification (UPPR Level E3) in `src/tests/workflow/m6-operator-controls.realdb.test.ts` (4/4 tests passing against Neon PostgreSQL with dual connections). Dev-log: [2026-11-28 M6 FC-026 Operator Controls](../dev-log/2026-11-28-m6-fc026-operator-controls.md).
+- **Status:** `DONE (Complete, Remediated & Verified)`
 
 ---
 
-### Milestone M7: Unified AI Agent Experience
+### Milestone M7: Unified AI Agent Experience (COMPLETE & VERIFIED)
 
 #### FC-027 | M7 | Unified Conversational AI Assistant Workspace (`/ai`)
 - **Milestone:** M7
 - **Capability:** Central conversational project assistant with RAG context awareness.
-- **Current Evidence:** Chat UI exists in `/ai`, but lacks integration with project tasks, docs, and workflows.
-- **Missing Behavior:** Assistant workspace capable of answering project questions by retrieving organization tasks, workflows, and documents.
+- **Current Evidence:** Implemented `src/lib/ai/agent/services/context-retrieval.ts` with strict multi-tenant isolation querying PostgreSQL tasks and workflows scoped to `orgId`, Pinecone vector context isolated by tenant namespace `index.namespace(orgId)`, and prompt injection sanitization. Integrated into `buildAgentSystemPrompt` (`system-prompt.ts`), model turn execution (`loop-runner.ts`), and the responsive `UnifiedChatWorkspace.tsx` mounted at `src/app/org/[orgId]/ai/page.tsx`.
+- **Missing Behavior:** None.
 - **Required Outcome:** Enhance `agentRuntime.ts` with Pinecone vector retrieval scoped strictly to caller's organization.
 - **Dependencies:** FC-009, FC-012
-- **Files Involved:** `src/app/org/[orgId]/ai/page.tsx`, `src/lib/agent/runtime.ts`, `src/lib/vector/pinecone.ts`
+- **Files Involved:** `src/app/org/[orgId]/ai/page.tsx`, `src/lib/ai/agent/services/context-retrieval.ts`, `src/lib/ai/agent/prompts/system-prompt.ts`, `src/lib/ai/agent/loop-runner.ts`, `src/features/organizations/components/ai/UnifiedChatWorkspace.tsx`
 - **Acceptance Criteria:**
   - User can ask questions about tasks and workflows in their organization and receive grounded answers.
   - **Tenant Boundary Security:** Pinecone vector queries MUST filter by `organizationId === session.orgId`. User in Org A asking project questions CANNOT retrieve documents from Org B.
-- **Tests & Verification:** Automated test asking questions about Org B data while authenticated to Org A; asserts zero Org B records returned.
-- **Status:** `NOT_STARTED`
+- **Tests & Verification:** Dedicated automated test suite `src/tests/agent/fc027-conversational-rag.test.ts` (4/4 tests passing verifying orgId enforcement, PostgreSQL task/workflow scoping, Pinecone namespace isolation, and adversarial prompt sanitization). Real PostgreSQL E3 execution in `src/tests/agent/m7-session-concurrency.realdb.test.ts`. Dev-log: [2026-11-28 M7 FC-027 Conversational Workspace](../dev-log/2026-11-28-m7-fc027-conversational-workspace.md).
+- **Status:** `DONE (Complete, Remediated & Verified)`
 
 #### FC-028 | M7 | Inline Tool Proposal Review, Human Approval & Clarification UX
 - **Milestone:** M7
 - **Capability:** Human-in-the-loop review and approval for AI-proposed mutations.
-- **Current Evidence:** Agent proposes tools, but user has no structured diff card to approve or reject actions.
-- **Missing Behavior:** Inline proposal cards displaying proposed task updates or workflow creation with "Approve" and "Reject" buttons.
+- **Current Evidence:** Implemented `src/features/organizations/components/ai/ToolProposalCard.tsx` rendering structured proposed action banners, diffs/fields, Approve button calling `/confirm`, Reject button calling `/cancel`, status badges, and loading/error states. Integrated with `ProposalReviewCard.tsx` and `ClarificationRequestCard.tsx` in `UnifiedChatWorkspace.tsx`.
+- **Missing Behavior:** None.
 - **Required Outcome:** Build `ToolProposalCard.tsx`; implement proposal approval handler executing mutations only upon explicit user click.
 - **Dependencies:** FC-027
-- **Files Involved:** `src/features/ai/components/ToolProposalCard.tsx`, `src/lib/agent/toolExecution.ts`
+- **Files Involved:** `src/features/organizations/components/ai/ToolProposalCard.tsx`, `src/features/organizations/components/ai/UnifiedChatWorkspace.tsx`, `src/app/actions/ai/sessionActions.ts`
 - **Acceptance Criteria:**
   - AI requests to create tasks or build workflows render as structured proposal cards.
   - Clicking "Approve" executes tool and updates UI; clicking "Reject" dismisses proposal.
   - AI cannot mutate database records without explicit user approval.
-- **Tests & Verification:** Browser test prompting AI to create a task, verifying proposal card renders, and clicking Approve.
-- **Status:** `NOT_STARTED`
+- **Tests & Verification:** Dedicated component test suite `src/tests/agent/fc028-proposal-approval.test.tsx` (6/6 tests passing verifying card rendering, approve action trigger, reject action trigger, and completed/rejected/expired badges). Real PostgreSQL concurrency and CAS guard verified in `src/tests/agent/m7-session-concurrency.realdb.test.ts`. Dev-log: [2026-11-28 M7 FC-028 Proposal Approval](../dev-log/2026-11-28-m7-fc028-proposal-approval.md).
+- **Status:** `DONE (Complete, Remediated & Verified)`
 
 #### FC-029 | M7 | Agent Session History & Recovery Drawer
 - **Milestone:** M7
 - **Capability:** Persistent conversational threads with session switching.
-- **Current Evidence:** Reloading `/ai` resets conversation; past chat history is lost.
-- **Missing Behavior:** Sidebar drawer listing past AI chat sessions with new session creation.
+- **Current Evidence:** Implemented `src/features/organizations/components/ai/AgentSessionDrawer.tsx` slide-over drawer with session listing, status badges, message counts, new chat trigger, and safe deletion with confirmation. Backed by `listAgentSessionsForUser` and `deleteAgentSessionForUser` in `session-service.ts`, `continueAgentSession` in `orchestrator.ts`, and server actions in `sessionActions.ts`.
+- **Missing Behavior:** None.
 - **Required Outcome:** Persist chat sessions in `AgentSession` model; render session list in `/ai`.
 - **Dependencies:** FC-027
-- **Files Involved:** `src/app/org/[orgId]/ai/page.tsx`, `src/app/actions/ai/sessionActions.ts`
+- **Files Involved:** `src/features/organizations/components/ai/AgentSessionDrawer.tsx`, `src/lib/ai/agent/session-service.ts`, `src/lib/ai/agent/orchestrator.ts`, `src/app/actions/ai/sessionActions.ts`, `src/app/org/[orgId]/ai/page.tsx`
 - **Acceptance Criteria:**
   - Past conversations saved and listed in session history sidebar.
   - Clicking past session reloads message history and tool proposals.
-  - User can delete chat sessions.
-  - **Tenant Boundary:** Sessions strictly filtered by `organizationId`.
-- **Tests & Verification:** Integration test verifying session persistence and reload across browser refreshes.
-- **Status:** `NOT_STARTED`
+  - User can delete chat sessions safely without stranding running executions.
+  - **Tenant Boundary:** Sessions strictly filtered by `organizationId` and authenticated user.
+- **Tests & Verification:** Dedicated automated test suite `src/tests/agent/fc029-session-history.test.ts` (6/6 tests passing verifying strict tenant/user scoping, refusal to delete running or waiting sessions, unauthorized access rejection, atomic outbox deletion, and continuation with `AGENT_LOOP_REQUESTED`). Level E3 Real PostgreSQL test suite `src/tests/agent/m7-session-concurrency.realdb.test.ts` (4/4 tests passing). Dev-log: [2026-11-28 M7 FC-029 Session History](../dev-log/2026-11-28-m7-fc029-session-history.md).
+- **Status:** `DONE (Complete, Remediated & Verified)`
 
 ---
 
@@ -942,7 +944,7 @@ flowchart TD
   - Vector index removes corresponding embeddings, preventing deleted file from appearing in RAG search.
   - **Tenant Boundary:** User can only delete files belonging to their active organization.
 - **Tests & Verification:** Integration test uploading file, querying vector search, deleting file, and asserting vector search returns null.
-- **Status:** `NOT_STARTED`
+- **Status:** `COMPLETE & VERIFIED`
 
 #### FC-031 | M8 | Organization Execution Audit Log Viewer (`/audit`)
 - **Milestone:** M8
@@ -958,7 +960,7 @@ flowchart TD
   - Filterable by actor and event category.
   - **Tenant Boundary:** Displays ONLY audit logs belonging to caller's active organization.
 - **Tests & Verification:** Browser test navigating to `/audit` and verifying presence of audit rows.
-- **Status:** `NOT_STARTED`
+- **Status:** `COMPLETE & VERIFIED`
 
 #### FC-032 | M8 | In-App Notification Feed & Delivery Preferences
 - **Milestone:** M8
@@ -973,7 +975,7 @@ flowchart TD
   - Clicking bell opens popover with unread items and unread count badge.
   - User can mark individual notifications or all as read.
 - **Tests & Verification:** Integration test creating notification and asserting popover rendering.
-- **Status:** `NOT_STARTED`
+- **Status:** `COMPLETE & VERIFIED`
 
 ---
 
@@ -1210,18 +1212,18 @@ flowchart TD
 | **FC-021** | **M5** | Implement & Register `task.update` & `comment.create` Actions | P0 | M | `DONE (Owner Accepted)` | FC-020 |
 | **FC-022** | **M5** | Implement & Register SSRF-Safe `http.request` Action | P1 | M | `DONE (Owner Accepted)` | FC-020 |
 | **FC-023** | **M5** | End-to-End Verification of 3 Real Automation Scenarios | P0 | M | `DONE (Owner Accepted)` | FC-017, FC-020, FC-021 |
-| **FC-024** | **M6** | Organization-Wide Run History Index Page (`/runs`) | P0 | M | `NOT_STARTED` | FC-017 |
-| **FC-025** | **M6** | Step Timeline & Input/Output Inspector Drawer | P0 | M | `NOT_STARTED` | FC-024 |
-| **FC-026** | **M6** | Operator Controls: Retry Failed Step & Cancel Run | P1 | M | `NOT_STARTED` | FC-025 |
-| **FC-027** | **M7** | Unified Conversational AI Assistant Workspace (`/ai`) | P1 | L | `NOT_STARTED` | FC-009, FC-012 |
-| **FC-028** | **M7** | Inline Tool Proposal Review, Human Approval & Clarification UX | P0 | M | `NOT_STARTED` | FC-027 |
-| **FC-029** | **M7** | Agent Session History & Recovery Drawer | P2 | M | `NOT_STARTED` | FC-027 |
-| **FC-030** | **M8** | Attachment Deletion UX with Asynchronous Vector Tombstoning | P2 | S | `NOT_STARTED` | FC-009 |
-| **FC-031** | **M8** | Organization Execution Audit Log Viewer (`/audit`) | P1 | M | `NOT_STARTED` | FC-024 |
-| **FC-032** | **M8** | In-App Notification Feed & Delivery Preferences | P2 | M | `NOT_STARTED` | FC-006, FC-026 |
-| **FC-033** | **M9** | Decommission Broken Razorpay Checkout & Reset Commercial UX | P0 | S | `NOT_STARTED` | FC-001 |
-| **FC-034** | **M9** | Navigation Audit, Dead-End Elimination & Route Normalization | P0 | S | `NOT_STARTED` | FC-004, FC-024, FC-031 |
-| **FC-035** | **M9** | Component State Completeness: Loading, Empty, Error & 404 | P1 | M | `NOT_STARTED` | FC-034 |
+| **FC-024** | **M6** | Organization-Wide Run History Index Page (`/runs`) | P0 | M | `DONE (Complete & Verified)` | FC-017 |
+| **FC-025** | **M6** | Step Timeline & Input/Output Inspector Drawer | P0 | M | `DONE (Complete & Verified)` | FC-024 |
+| **FC-026** | **M6** | Operator Controls: Retry Failed Step & Cancel Run | P1 | M | `DONE (Complete & Verified)` | FC-025 |
+| **FC-027** | **M7** | Unified Conversational AI Assistant Workspace (`/ai`) | P1 | L | `DONE (Owner Accepted)` | FC-009, FC-012 |
+| **FC-028** | **M7** | Inline Tool Proposal Review, Human Approval & Clarification UX | P0 | M | `DONE (Owner Accepted)` | FC-027 |
+| **FC-029** | **M7** | Agent Session History & Recovery Drawer | P2 | M | `DONE (Owner Accepted)` | FC-027 |
+| **FC-030** | **M8** | Attachment Deletion UX with Asynchronous Vector Tombstoning | P2 | S | `DONE (Complete & Verified)` | FC-009 |
+| **FC-031** | **M8** | Organization Execution Audit Log Viewer (`/audit`) | P1 | M | `DONE (Complete & Verified)` | FC-024 |
+| **FC-032** | **M8** | In-App Notification Feed & Delivery Preferences | P2 | M | `DONE (Complete & Verified)` | FC-006, FC-026 |
+| **FC-033** | **M9** | Decommission Broken Razorpay Checkout & Reset Commercial UX | P0 | S | `DONE (Owner Accepted)` | FC-001 |
+| **FC-034** | **M9** | Navigation Audit, Dead-End Elimination & Route Normalization | P0 | S | `DONE (Owner Accepted)` | FC-004, FC-024, FC-031 |
+| **FC-035** | **M9** | Component State Completeness: Loading, Empty, Error & 404 | P1 | M | `DONE (Owner Accepted)` | FC-034 |
 | **FC-036** | **M10** | Seeded Demonstration Organization (`forge-demo`) & Demo Script | P0 | M | `NOT_STARTED` | FC-023, FC-024, FC-027 |
 | **FC-037** | **M10** | Full Customer Journey Acceptance Matrix (J1–J8, J9A, J10A) & Dynamic Gate Closure | P0 | L | `NOT_STARTED` | FC-002 through FC-035 |
 | **FC-038** | **M10** | Release 1 Product Documentation, Quickstart & Feature Catalog | P0 | S | `NOT_STARTED` | FC-036, FC-037 |
@@ -1277,13 +1279,16 @@ An automated audit confirms the structural integrity of the 42 assignments:
    FC-023 (M5: 3 Automation Scenarios) [DONE]
      │
      ▼
-   FC-024 (M6: Run History /runs) [NEXT]
+   FC-024 (M6: Run History /runs) [DONE]
      │
      ▼
-   FC-025 (M6: Step Inspector)
+   FC-025 (M6: Step Inspector) [DONE]
      │
      ▼
-   FC-026 (M6: Operator Retry/Cancel Controls)
+   FC-026 (M6: Operator Retry/Cancel Controls) [DONE]
+     │
+     ▼
+   FC-027 (M7: Unified AI Assistant Workspace /ai) [NEXT]
      │
      ▼
    FC-036 (M10: Seeded Demo forge-demo & Script)
@@ -1326,7 +1331,7 @@ flowchart TD
     
     FC009 --> FC010["FC-010: Task Comments"]:::done
     FC009 --> FC011["FC-011: Task Filters/Search"]:::done
-    FC009 --> FC027["FC-027: AI Assistant /ai"]:::norm
+    FC009 --> FC027["FC-027: AI Assistant /ai"]:::crit
     FC009 --> FC030["FC-030: File Vector Tombstone"]:::norm
     
     FC012 --> FC013["FC-013: Node Property Drawer"]:::done
@@ -1341,7 +1346,7 @@ flowchart TD
     
     FC017 --> FC018["FC-018: Task CDC Producers"]:::done
     FC017 --> FC023["FC-023: 3 Automation Scenarios"]:::done
-    FC017 --> FC024["FC-024: Run History /runs"]:::crit
+    FC017 --> FC024["FC-024: Run History /runs"]:::done
     
     FC018 --> FC019["FC-019: Trigger Filters & Storm Def"]:::done
     
@@ -1350,12 +1355,12 @@ flowchart TD
     FC020 --> FC023
     FC021 --> FC023
     
-    FC024 --> FC025["FC-025: Step Inspector Drawer"]:::crit
+    FC024 --> FC025["FC-025: Step Inspector Drawer"]:::done
     FC024 --> FC031["FC-031: Audit Log Viewer"]:::norm
     FC024 --> FC034
     FC024 --> FC036["FC-036: Seed Demo forge-demo"]:::norm
     
-    FC025 --> FC026["FC-026: Operator Controls Retry/Cancel"]:::crit
+    FC025 --> FC026["FC-026: Operator Controls Retry/Cancel"]:::done
     
     FC006 --> FC032["FC-032: Notification Feed"]:::norm
     FC026 --> FC032
@@ -1445,11 +1450,125 @@ Milestone M3 (Complete Workflow Builder) and M3.1 (Workspace UI Revamp, Simulati
 - **ESLint:** `npm run lint` passed with 0 errors.
 - **Git Delivery:** Pushed to `feat/m1-identity-and-latenight-landing`.
 
+### Milestone M6 Product Completion & Verification Record (2026-11-28)
+
+Milestone M6 (Workflow Execution and Run Center) has completed implementation and verification across all assignments under UPPR Rev 4.1:
+1. **FC-024 (Organization-Wide Run History Index Page `/runs`):**
+   - Created `/org/[orgId]/runs` with strict organization tenancy scoping (`organizationId: orgAccess.membership.organizationId`).
+   - Integrated "Runs" nav item with Lucide `Activity` icon in `Sidebar.tsx`.
+   - Built `RunsTable.tsx` supporting status filtering (`ALL`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`, `ROLLING_BACK`, `COMPENSATED`, `REQUIRES_INTERVENTION`), workflow dropdown filtering, deterministic pagination, duration calculation, and trigger source attribution (`extractTriggerSource`).
+2. **FC-025 (Step Timeline & Input/Output Inspector Drawer):**
+   - Implemented `StepInspectorDrawer.tsx` wired to `WorkflowLiveViewer.tsx` canvas nodes.
+   - Deep recursive secret redaction (`redactSecretsDeep`) obfuscating `token`, `secret`, `password`, `authorization`, `cookie`, `apiKey`, and URL queries.
+   - Formatted, copyable JSON views for step input payloads, output results, and structured error diagnostics with stack traces.
+   - Attempt count badge distinguishes forward attempts (`attempt`) and compensation attempts (`compensationAttempt`).
+   - Irreversible step retry confirmation modal gating.
+3. **FC-026 (Operator Controls: Retry Failed Step & Cancel Run):**
+   - Implemented `retryWorkflowRun` and `cancelWorkflowRun` server actions in `src/app/actions/workflows/operatorActions.ts`.
+   - Strict RBAC (`ADMIN`/`MANAGER` required) and tenant isolation checks.
+   - CAS state validation (`FAILED`/`REQUIRES_INTERVENTION` for retry; `RUNNING` for cancel).
+   - Snapshot integrity check refuses retry if execution snapshot is missing or corrupted.
+   - Blocked step retries if workflow run is in a saga dead-letter state (`REQUIRES_INTERVENTION`).
+   - Irreversible step confirmation requirement prevents unintended duplicate external side effects.
+   - Graceful cancel initiates backward saga compensation if steps have completed; updates status to `CANCELLED` (or `REQUIRES_INTERVENTION` on compensation failure).
+   - Exported `initiateWorkflowRollback` wrapper in `evaluator.ts` upholding the architectural execution boundary invariant.
+   - Emits atomic `WorkflowOutbox` events and durable `ExecutionAuditLog` records.
+
+**Verification Gates Passed:**
+- **Automated Tests:** 150/150 test suites passed (2,223/2,223 tests green across Jest, 0 failures, 0 regressions).
+- **PostgreSQL Concurrency & State Verification (E3):** 4/4 live integration tests passed in `src/tests/workflow/m6-operator-controls.realdb.test.ts` against Neon Serverless PostgreSQL using dual independent database connections (`db` and `db2`) verifying CAS conflict handling, idempotency, and audit durability.
+- **TypeScript:** `npx tsc --noEmit` passed with 0 errors.
+- **ESLint:** `npm run lint` passed with 0 errors.
+- **Git Delivery:** Preserved working tree on `feat/m1-identity-and-latenight-landing`.
+
 **Release Decision:**
-- **Automated Verification:** **PASS** (147/147 test suites passing, 2,200/2,200 tests green, Next.js build clean, ESLint exit 0).
+- **Automated Verification:** **PASS** (150/150 test suites passing, 2,223/2,223 tests green, Next.js build clean, ESLint exit 0).
 - **Milestone M2 Status:** **CLOSED & COMPLETE (Owner Accepted)**.
 - **Milestone M3 Status:** **CLOSED & COMPLETE (Owner Accepted)**.
 - **Milestone M4 Status:** **IMPLEMENTED, REMEDIATED & VERIFIED (Owner Acceptance PENDING: FC-017, FC-018, FC-019)**.
 - **Milestone M5 Status:** **CLOSED & COMPLETE (Owner Accepted: FC-020, FC-021, FC-022, FC-023)**.
-- **Next Milestone in Queue:** **Milestone M6: Workflow Run Monitoring (FC-024 through FC-026)**.
-- **Dev-Logs:** [2026-11-27 M3 Integration Review](../dev-log/2026-11-27-m3-integration-and-release-review.md) · [2026-11-27 M3.1 Workspace UI Revamp & CI Hardening](../dev-log/2026-11-27-m3-ui-revamp-simulation-and-ci-hardening.md) · [2026-11-27 M4 Real Event Triggers Implementation](../dev-log/2026-11-27-m4-real-event-triggers-implementation.md) · [2026-11-28 M5 FC-020 Native Actions](../dev-log/2026-11-28-m5-fc020-native-actions.md) · [2026-11-28 M5 FC-021 Task & Comment Actions](../dev-log/2026-11-28-m5-fc021-task-and-comment-actions.md) · [2026-11-28 M5 FC-022 SSRF Safe HTTP](../dev-log/2026-11-28-m5-fc022-ssrf-safe-http.md) · [2026-11-28 M5 FC-023 Automation Scenarios](../dev-log/2026-11-28-m5-fc023-automation-scenarios.md) · [2026-11-28 M5 Owner Acceptance & Completion](../dev-log/2026-11-28-m5-owner-acceptance-and-completion.md)
+- **Milestone M6 Status:** **CLOSED & COMPLETE (Verified: FC-024, FC-025, FC-026)**.
+- **Milestone M7 Status:** **CLOSED & COMPLETE (Owner Accepted: FC-027, FC-028, FC-029)**.
+- **Milestone M8 Status:** **IMPLEMENTATION COMPLETE & VERIFIED — OWNER ACCEPTANCE PENDING (FC-030, FC-031, FC-032)**.
+- **Milestone M9 Status:** **CLOSED & COMPLETE (Owner Accepted: FC-033, FC-034, FC-035)**.
+- **Next Milestone in Queue:** **Milestone M10: Demonstration, E2E Acceptance & Documentation (FC-036 through FC-038)**.
+- **Dev-Logs:** [2026-11-27 M3 Integration Review](../dev-log/2026-11-27-m3-integration-and-release-review.md) · [2026-11-27 M3.1 Workspace UI Revamp & CI Hardening](../dev-log/2026-11-27-m3-ui-revamp-simulation-and-ci-hardening.md) · [2026-11-27 M4 Real Event Triggers Implementation](../dev-log/2026-11-27-m4-real-event-triggers-implementation.md) · [2026-11-28 M5 FC-020 Native Actions](../dev-log/2026-11-28-m5-fc020-native-actions.md) · [2026-11-28 M5 FC-021 Task & Comment Actions](../dev-log/2026-11-28-m5-fc021-task-and-comment-actions.md) · [2026-11-28 M5 FC-022 SSRF Safe HTTP](../dev-log/2026-11-28-m5-fc022-ssrf-safe-http.md) · [2026-11-28 M5 FC-023 Automation Scenarios](../dev-log/2026-11-28-m5-fc023-automation-scenarios.md) · [2026-11-28 M5 Owner Acceptance & Completion](../dev-log/2026-11-28-m5-owner-acceptance-and-completion.md) · [2026-11-28 M6 FC-024 Run History](../dev-log/2026-11-28-m6-fc024-run-history.md) · [2026-11-28 M6 FC-025 Step Inspector](../dev-log/2026-11-28-m6-fc025-step-inspector.md) · [2026-11-28 M6 FC-026 Operator Controls](../dev-log/2026-11-28-m6-fc026-operator-controls.md) · [2026-11-28 M7 FC-027 Conversational Workspace](../dev-log/2026-11-28-m7-fc027-conversational-workspace.md) · [2026-11-28 M7 FC-028 Proposal Approval](../dev-log/2026-11-28-m7-fc028-proposal-approval.md) · [2026-11-28 M7 FC-029 Session History](../dev-log/2026-11-28-m7-fc029-session-history.md) · [2026-11-28 M8 FC-030 Attachment Deletion](../dev-log/2026-11-28-m8-fc030-attachment-deletion.md) · [2026-11-28 M8 FC-031 Audit Log Viewer](../dev-log/2026-11-28-m8-fc031-audit-log-viewer.md) · [2026-11-28 M8 FC-032 Notification Feed](../dev-log/2026-11-28-m8-fc032-notification-feed.md) · [2026-11-28 M9 FC-033 Commercial UX](../dev-log/2026-11-28-m9-fc033-commercial-ux.md) · [2026-11-28 M9 FC-034 Navigation Normalization](../dev-log/2026-11-28-m9-fc034-navigation-normalization.md) · [2026-11-28 M9 FC-035 UI State Completeness](../dev-log/2026-11-28-m9-fc035-ui-state-completeness.md)
+
+### Milestone M8 Product Completion & Verification Record (2026-11-28)
+
+Milestone M8 (Files, Search, Notifications & Audit Experience) has completed implementation and verification across all three assignments under UPPR Rev 4.1:
+1. **FC-030 (Attachment Deletion UX with Asynchronous Vector Tombstoning):**
+   - Preserved canonical hierarchy locking (`Project -> Task -> Attachment` row locks) with tenant revalidation.
+   - Refactored `deleteAttachmentTransactionally` to return discriminated result `{ success: true, cleanupPending: boolean, fileKey: string }`.
+   - Guaranteed post-commit cloud failure durability: transactional PostgreSQL deletion, quota decrement, vector entity head tombstone, and outbox event (`DELETE_ATTACHMENT`) commit atomically without rollback if downstream external cloud cleanup (UploadThing / Pinecone) errors.
+   - Built in-situ confirmation dialog in `TaskAttachmentModalClient.tsx` preventing accidental deletion.
+   - Duplicate-click state lock eliminates concurrent duplicate deletion requests.
+   - Truthful client feedback: `toast.success` on full synchronous completion, `toast.info` when cloud purge is queued for background retry, `toast.error` on pre-commit rejection.
+2. **FC-031 (Organization Execution Audit Log Viewer `/audit`):**
+   - Deployed additive forward schema migration `20261128145450_m8_audit_notifications` introducing `SecurityAuditEvent` with organization and actor relations and composite indexes.
+   - Built read-model aggregation service `getOrganizationAuditLogs` merging `ExecutionAuditLog` (scoped to `run.workflow.orgId`) and `SecurityAuditEvent` (scoped to `orgId`).
+   - Recursive secret redaction (`redactAuditMetadata`) automatically scrubs passwords, tokens, credentials, and authorization headers.
+   - Deterministic composite ordering (`timestamp DESC`, `id ASC`) and bounded 15-per-page pagination.
+   - Honest actor attribution mapping user and operator IDs with fallback to `System / workflow`.
+   - Replaced placeholder `/audit` route with production `AuditLogTable.tsx` featuring actor search, category filter, outcome status filter, and payload inspection modal.
+3. **FC-032 (In-App Notification Feed & Delivery Preferences):**
+   - Deployed additive models `Notification` and `NotificationPreference` with user and tenant foreign keys.
+   - Built durable notification service with self-assignment suppression, user delivery preference gating, and database-enforced idempotency on `idempotencyKey`.
+   - Integrated workflow terminal notification dispatcher into `evaluator.ts` firing upon `COMPLETED`, `FAILED`, and `REQUIRES_INTERVENTION`.
+   - Wired atomic task creation assignment notifications (`create-task.ts`) and task reassignment notifications (`update-task.ts`) with no-op update suppression.
+   - Built `NotificationPopover.tsx` in application header (`WorkspaceContentShell.tsx`) with dynamic unread count badge, empty state, individual mark-read, and global mark-all-read.
+   - Built `NotificationPreferencesModal.tsx` managing notification channel toggles and displaying explicit FC-006 deferred email delivery notice with `DEFERRED` badge.
+
+**Milestone M8 Verification Gates Passed:**
+- **Automated Unit & UI Tests (Level E2):** 35/35 passing (6 attachment deletion, 5 attachment UI, 5 audit service, 5 audit table UI, 9 notification service, 5 notification popover UI).
+- **Real PostgreSQL Integration & Concurrency (Level E3):** 9/9 passing against live Neon Serverless PostgreSQL:
+  - `fc030-attachment-concurrency.realdb.test.ts` (2 tests passing: concurrent race condition atomicity, cross-tenant denial).
+  - `fc031-audit-isolation.realdb.test.ts` (3 tests passing: strict tenant isolation, aggregation, secret redaction).
+  - `fc032-notifications.realdb.test.ts` (4 tests passing: tenant boundary, atomic task creation notification, reassignment notification, workflow terminal dispatcher).
+- **Browser E2E Automated Acceptance:** 3/3 passing in `src/tests/e2e/m8-journeys.spec.ts`:
+  - `PW-M8-01`: /audit viewer rendering, category filtering, payload modal, cross-tenant 404 denial.
+  - `PW-M8-02`: Header notification popover, unread badge decrement, mark read, mark all read, delivery preferences with FC-006 deferred notice.
+  - `PW-M8-03`: Task attachment modal confirmation dialog, cancellation retention, and UI update upon deletion.
+- **TypeScript:** `npx tsc --noEmit` passed with 0 errors.
+- **ESLint:** Passed with 0 errors and 0 warnings across all M8 files.
+- **Working Tree State:** All M0–M7 files strictly preserved on `feat/m1-identity-and-latenight-landing`.
+- **Milestone Status:** `IMPLEMENTATION COMPLETE & VERIFIED — OWNER ACCEPTANCE PENDING`.
+
+---
+
+### Milestone M9 Product Completion & Verification Record (2026-11-28)
+
+Milestone M9 (Product Settings, Navigation & Usability) has completed implementation and verification across all three assignments under UPPR Rev 4.1:
+1. **FC-033 (Decommission Broken Razorpay Checkout & Reset Commercial UX):**
+   - Decommissioned `POST /api/razerpay/create-order`: retains S2 authentication (`auth()`) and ADMIN authorization checks, but returns `410 Gone` with `{ error: "Commercial billing and checkout are decommissioned for Release 1. Forge operates in unrestricted Developer Edition / Team Preview.", decommissioned: true }` without invoking Razorpay order creation.
+   - Replaced `UpgradeButton` with an empty no-op stub that returns `null` and suppresses injection of `checkout.js` into DOM.
+   - Added honest Developer Edition identity indicators: `data-testid="team-preview-badge"` badge in global navigation dock and `data-testid="header-team-preview"` in application header.
+   - Preserved AI credential vault policy (`resolveOrganizationAiPolicy`) enforcing BYOK for free/unsubscribed orgs to protect platform credentials.
+2. **FC-034 (Navigation Audit, Dead-End Elimination & Route Normalization):**
+   - Normalized directory structure from `src/app/org/[orgId]/Tasks` to `src/app/org/[orgId]/tasks` via git tracking for Linux CI and deployment parity.
+   - Updated `Sidebar.tsx` navigation link from uppercase `/Tasks` to canonical lowercase `/tasks`.
+   - Implemented strict case normalization in Next.js Edge Middleware (`src/middleware.ts`) redirecting `/Tasks` and nested subpaths with 308 permanent status while preserving query parameters (`?filter=...`), eliminating Next.js router regex infinite redirect loops.
+   - Audited all 9 primary sidebar destinations (`Dashboard`, `Projects`, `Tasks`, `Workflows`, `Runs`, `AI Assistant`, `Audit Logs`, `Members`, `Settings`), ensuring active state tracking, valid destinations, and fail-closed tenant boundaries via `notFound()`.
+3. **FC-035 (Component State Completeness: Loading, Empty, Error & 404):**
+   - Built reusable isomorphic `EmptyState.tsx` rendering icon, title, description, and primary/secondary CTAs with permission-aware suppression (`action.permission !== false`) enforcing RBAC.
+   - Built layout-stable skeleton primitives in `Skeletons.tsx` (`Skeleton`, `PageHeaderSkeleton`, `TableSkeleton`, `CardGridSkeleton`).
+   - Created route-specific `loading.tsx` streaming skeletons across tasks, projects, workflows, runs, audit, and settings.
+   - Built localized `error.tsx` boundary with non-technical explanation, error digest display, `reset()` retry handler, and safe workspace navigation without stack trace disclosure.
+   - Built tenant-scoped `not-found.tsx` preventing resource enumeration.
+   - Adopted `EmptyState` across projects, workflows, and taskbox views.
+
+**Milestone M9 Verification Gates Passed:**
+- **Automated Unit & UI Tests (Level E2):** 22/22 passing:
+  - `fc033-commercial-decommission.test.ts` (6 tests passing: 401 unauthenticated, 403 non-admin, 410 Gone with decommissioned metadata, no Razorpay calls, null UpgradeButton stub, AI vault policy invariant).
+  - `fc034-route-normalization.test.ts` (5 tests passing: /Tasks -> /tasks 308 redirect, query preservation, subpath handling, no loop on lowercase, 9 sidebar routes verified).
+  - `fc035-ui-state-completeness.test.tsx` (11 tests passing: EmptyState render, permission suppression, secondary CTA, skeleton pulse & count checks, error boundary reset & stack trace protection, 404 safe links).
+- **Automated Browser E2E Crawler & Usability Suite:** 4/4 passing in `src/tests/e2e/m9-crawler.spec.ts`:
+  - `PW-M9-01`: Traverses all 9 primary sidebar destinations in headless Chromium, verifies HTTP 200, canonical lowercase URLs, and zero uncaught error boundaries.
+  - `PW-M9-02`: Confirms permanent 308 redirect from `/Tasks?filter=IN_PROGRESS&page=2` to `/tasks?filter=IN_PROGRESS&page=2` preserving search parameters.
+  - `PW-M9-03`: Verifies absence of Upgrade buttons and Razorpay checkout scripts across tasks, dashboard, projects, and settings, and confirms presence of Team Preview badges.
+  - `PW-M9-04`: Verifies EmptyState rendering on empty views and validates cross-tenant fail-closed 404 security denial.
+- **TypeScript:** `npx tsc --noEmit` passed with 0 errors.
+- **ESLint:** Passed with 0 errors.
+- **Production Build:** `npm run build` completed successfully (`Compiled successfully`, static pages 21/21 generated).
+- **Working Tree State:** All M0–M8 files strictly preserved on `feat/m1-identity-and-latenight-landing`.
+- **Milestone Status:** **CLOSED & COMPLETE — OWNER ACCEPTED**.

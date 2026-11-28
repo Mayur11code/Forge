@@ -11,7 +11,7 @@ export default async function EditWorkflowPage({
   const { orgId, workflowId } = await params; 
   const access = await getOrgAccess(orgId);
   if (!access) {
-    return <div className="p-8 text-center text-red-500 font-mono">Unauthorized</div>;
+    notFound();
   }
 
   // 1. Fetch exact workflow

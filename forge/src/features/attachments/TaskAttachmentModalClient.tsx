@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ModalPortal } from "../organizations/components/ui/ModalPortal";
 import { AttachmentUploader } from "./AttachmentUploader";
 import { getAttachments, getSignedDownloadUrl, removeAttachment } from "@/app/actions/Tasks/attachments";
+import { toast } from "sonner";
 import {
   FileText,
   Image as ImageIcon,
@@ -18,6 +19,7 @@ import {
   Plus,
   Files,
   Loader2,
+  AlertTriangle,
 } from "lucide-react";
 
 type Attachment = {
@@ -66,6 +68,7 @@ export function TaskAttachmentsModalClient({
   const [loading, setLoading] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   async function loadAttachments() {
@@ -83,6 +86,7 @@ export function TaskAttachmentsModalClient({
   function handleOpen() {
     setOpen(true);
     setActiveTab("list");
+    setConfirmDeleteId(null);
     void loadAttachments();
   }
 
@@ -115,15 +119,30 @@ export function TaskAttachmentsModalClient({
     }
   }
 
-  async function handleDelete(fileId: string) {
-    if (!confirm("Are you sure you want to delete this attachment? This cannot be undone.")) return;
+  function handleDeletePrompt(fileId: string) {
+    setConfirmDeleteId(fileId);
+  }
+
+  function handleCancelDelete() {
+    setConfirmDeleteId(null);
+  }
+
+  async function executeDelete(fileId: string) {
     try {
       setDeletingId(fileId);
-      await removeAttachment(fileId);
-      setAttachments((prev) => prev.filter((a) => a.id !== fileId));
+      setConfirmDeleteId(null);
+      const result = await removeAttachment(fileId);
+      if (result?.success) {
+        setAttachments((prev) => prev.filter((a) => a.id !== fileId));
+        if (result.cleanupPending) {
+          toast.info("Attachment removed from database. External storage cleanup queued in background.");
+        } else {
+          toast.success("Attachment deleted permanently.");
+        }
+      }
     } catch (err) {
       console.error("[DELETE_FAILED]:", err);
-      alert(err instanceof Error ? err.message : "Failed to delete attachment.");
+      toast.error(err instanceof Error ? err.message : "Failed to delete attachment.");
     } finally {
       setDeletingId(null);
     }
@@ -270,62 +289,105 @@ export function TaskAttachmentsModalClient({
                         {attachments.map((file) => (
                           <li
                             key={file.id}
-                            className="group flex items-center justify-between gap-3 p-3 rounded-xl border border-zinc-800/70 bg-zinc-900/30 hover:bg-zinc-900/60 hover:border-zinc-700 transition-all duration-200"
+                            className="group flex flex-col gap-2 p-3 rounded-xl border border-zinc-800/70 bg-zinc-900/30 hover:bg-zinc-900/60 hover:border-zinc-700 transition-all duration-200"
                           >
-                            <div className="flex items-center gap-3 min-w-0 flex-1">
-                              <div className="p-2 rounded-lg bg-zinc-950 border border-zinc-800/80 shrink-0">
-                                {getFileIcon(file.name)}
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <div className="p-2 rounded-lg bg-zinc-950 border border-zinc-800/80 shrink-0">
+                                  {getFileIcon(file.name)}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-medium text-zinc-200 truncate">
+                                    {file.name}
+                                  </p>
+                                  <p className="text-[10px] text-zinc-500 font-mono mt-0.5">
+                                    {formatBytes(file.size)}
+                                  </p>
+                                </div>
                               </div>
-                              <div className="min-w-0 flex-1">
-                                <p className="text-xs font-medium text-zinc-200 truncate">
-                                  {file.name}
-                                </p>
-                                <p className="text-[10px] text-zinc-500 font-mono mt-0.5">
-                                  {formatBytes(file.size)}
-                                </p>
+
+                              {/* Action Buttons */}
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  onClick={() => handleDownload(file)}
+                                  disabled={downloadingId === file.id || deletingId !== null}
+                                  className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 disabled:opacity-50 transition-colors"
+                                  title="Download File"
+                                  aria-label="Download attachment"
+                                >
+                                  {downloadingId === file.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Download className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+
+                                <button
+                                  onClick={() => handleCopyLink(file)}
+                                  disabled={deletingId !== null}
+                                  className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 disabled:opacity-50 transition-colors"
+                                  title="Copy Download Link"
+                                  aria-label="Copy attachment link"
+                                >
+                                  {copiedId === file.id ? (
+                                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+
+                                <button
+                                  onClick={() => handleDeletePrompt(file.id)}
+                                  disabled={deletingId !== null || confirmDeleteId === file.id}
+                                  className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 disabled:opacity-50 transition-colors"
+                                  title="Delete Attachment"
+                                  aria-label="Delete attachment"
+                                >
+                                  {deletingId === file.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-400" />
+                                  ) : (
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
                               </div>
                             </div>
 
-                            {/* Action Buttons */}
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                onClick={() => handleDownload(file)}
-                                disabled={downloadingId === file.id}
-                                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
-                                title="Download File"
+                            {/* Inline Deletion Confirmation Dialog */}
+                            {confirmDeleteId === file.id && (
+                              <div
+                                role="alertdialog"
+                                aria-label="Confirm attachment deletion"
+                                className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-rose-950/40 border border-rose-800/60 animate-in fade-in duration-200"
                               >
-                                {downloadingId === file.id ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                ) : (
-                                  <Download className="w-3.5 h-3.5" />
-                                )}
-                              </button>
-
-                              <button
-                                onClick={() => handleCopyLink(file)}
-                                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
-                                title="Copy Download Link"
-                              >
-                                {copiedId === file.id ? (
-                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                ) : (
-                                  <Copy className="w-3.5 h-3.5" />
-                                )}
-                              </button>
-
-                              <button
-                                onClick={() => handleDelete(file.id)}
-                                disabled={deletingId === file.id}
-                                className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
-                                title="Delete Attachment"
-                              >
-                                {deletingId === file.id ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-400" />
-                                ) : (
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                )}
-                              </button>
-                            </div>
+                                <div className="flex items-center gap-2 text-rose-200 text-xs">
+                                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                                  <span>Permanently delete file and purge vector index?</span>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <button
+                                    onClick={handleCancelDelete}
+                                    disabled={deletingId === file.id}
+                                    className="px-2.5 py-1 rounded-md text-[11px] font-mono text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    onClick={() => executeDelete(file.id)}
+                                    disabled={deletingId === file.id}
+                                    className="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-mono font-medium transition-colors flex items-center gap-1.5 shadow-sm"
+                                  >
+                                    {deletingId === file.id ? (
+                                      <>
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                        <span>Deleting...</span>
+                                      </>
+                                    ) : (
+                                      <span>Confirm Delete</span>
+                                    )}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                           </li>
                         ))}
                       </ul>

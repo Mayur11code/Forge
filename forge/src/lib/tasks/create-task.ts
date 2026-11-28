@@ -186,6 +186,21 @@ export async function createTaskInOrg(
         origin: actor.origin,
       });
 
+      // M8 FC-032: In-app notification for initial assignment
+      if (created.assigneeId && (!actor.userId || actor.userId !== created.assigneeId)) {
+        const { createNotification } = await import("@/lib/notifications/service");
+        await createNotification({
+          orgId: actor.orgId,
+          recipientUserId: created.assigneeId,
+          type: "TASK_ASSIGNED",
+          title: "New Task Assigned",
+          body: `You have been assigned to task "${created.title}".`,
+          actionUrl: `/org/${actor.orgId}/projects/${project.id}/tasks/${created.id}`,
+          idempotencyKey: `task:assign:${created.id}:${created.assigneeId}`,
+          tx,
+        });
+      }
+
       return created;
     });
 

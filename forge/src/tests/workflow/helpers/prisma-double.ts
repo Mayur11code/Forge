@@ -374,6 +374,25 @@ function matchesOrClause(row: Row, clause: Row): boolean {
  * disjunct and hide the case entirely.
  */
 function runMatchesWhere(row: Row, where: Row): boolean {
+  if (where.id !== undefined && row.id !== where.id) return false;
+  if (where.workflowId !== undefined && row.workflowId !== where.workflowId) return false;
+
+  if (where.workflow && typeof where.workflow === "object") {
+    const wf = store.workflows.find((w) => w.id === row.workflowId);
+    if (!wf) return false;
+    const wfWhere = where.workflow as Row;
+    if (wfWhere.id !== undefined && wf.id !== wfWhere.id) return false;
+    if (wfWhere.orgId !== undefined && wf.orgId !== wfWhere.orgId) return false;
+    if (
+      wfWhere.organization &&
+      typeof wfWhere.organization === "object" &&
+      (wfWhere.organization as Row).id !== undefined &&
+      wf.orgId !== (wfWhere.organization as Row).id
+    ) {
+      return false;
+    }
+  }
+
   if (!matchesStatus(row, where.status)) return false;
 
   if (
@@ -409,12 +428,16 @@ function runMatchesWhere(row: Row, where: Row): boolean {
 const findManyRuns = async ({
   where = {},
   select,
+  include,
   orderBy,
+  skip,
   take,
 }: {
   where?: Row;
   select?: Row;
+  include?: Row;
   orderBy?: Row;
+  skip?: number;
   take?: number;
 } = {}) => {
   let rows = store.runs.filter((row) => runMatchesWhere(row, where));
@@ -429,11 +452,33 @@ const findManyRuns = async ({
     rows = [...rows].sort(
       (a, b) => direction * (asTime(a) - asTime(b)),
     );
+  } else if (orderBy?.startedAt) {
+    const direction = orderBy.startedAt === "desc" ? -1 : 1;
+    const asTime = (row: Row) =>
+      row.startedAt instanceof Date
+        ? row.startedAt.getTime()
+        : 0;
+    rows = [...rows].sort(
+      (a, b) => direction * (asTime(a) - asTime(b)),
+    );
   }
 
+  if (typeof skip === "number") rows = rows.slice(skip);
   if (typeof take === "number") rows = rows.slice(0, take);
 
   return rows.map((row) => {
+    if (include) {
+      const res: Row = { ...row };
+      if (include.workflow) {
+        res.workflow = store.workflows.find((w) => w.id === row.workflowId) ?? null;
+      }
+      if (include.stepRuns) {
+        res.stepRuns = store.stepRuns
+          .filter((s) => s.runId === row.id)
+          .map((s) => ({ ...s }));
+      }
+      return res;
+    }
     if (!select) return { ...row };
 
     const picked: Row = {};
@@ -461,6 +506,33 @@ const findManyRuns = async ({
     }
     return picked;
   });
+};
+
+const findFirstRun = async ({
+  where = {},
+  include,
+  select: _select,
+}: {
+  where?: Row;
+  include?: Row;
+  select?: Row;
+} = {}) => {
+  const row = store.runs.find((r) => runMatchesWhere(r, where));
+  if (!row) return null;
+  const res: Row = { ...row };
+  if (include?.workflow) {
+    res.workflow = store.workflows.find((w) => w.id === row.workflowId) ?? null;
+  }
+  if (include?.stepRuns) {
+    res.stepRuns = store.stepRuns
+      .filter((s) => s.runId === row.id)
+      .map((s) => ({ ...s }));
+  }
+  return res;
+};
+
+const countRuns = async ({ where = {} }: { where?: Row } = {}) => {
+  return store.runs.filter((row) => runMatchesWhere(row, where)).length;
 };
 
 /**
@@ -866,7 +938,14 @@ const updateStepRun = async ({ where, data }: { where: Row; data: Row }) => {
   const row = store.stepRuns.find((s) => s.id === where.id);
   if (!row) throw new Error(`StepRun ${String(where.id)} not found`);
 
-  Object.assign(row, data);
+  for (const [key, value] of Object.entries(data)) {
+    const increment = value as { increment?: number } | undefined;
+    if (increment && typeof increment === "object" && typeof increment.increment === "number") {
+      row[key] = ((row[key] as number) ?? 0) + increment.increment;
+    } else {
+      row[key] = value;
+    }
+  }
   return { ...row };
 };
 
@@ -887,7 +966,13 @@ const updateManyStepRuns = async ({
   data: Row;
 }) => {
   const hits = store.stepRuns.filter((row) => {
-    if (where.id !== undefined && row.id !== where.id) return false;
+    if (where.id !== undefined) {
+      if (typeof where.id === "object" && where.id !== null && "in" in where.id) {
+        if (!(where.id as { in: unknown[] }).in.includes(row.id)) return false;
+      } else if (row.id !== where.id) {
+        return false;
+      }
+    }
     if (where.runId !== undefined && row.runId !== where.runId) return false;
     if (
       where.compensationClaimToken !== undefined &&
@@ -1894,10 +1979,12 @@ type PrismaDouble = {
   };
   workflowRun: {
     findUnique: jest.Mock;
+    findFirst: jest.Mock;
     findMany: jest.Mock;
     create: jest.Mock;
     update: jest.Mock;
     updateMany: jest.Mock;
+    count: jest.Mock;
   };
   stepRun: {
     create: jest.Mock;
@@ -2019,10 +2106,12 @@ export const prismaDouble: PrismaDouble = {
 
   workflowRun: {
     findUnique: jest.fn(findUniqueRun),
+    findFirst: jest.fn(findFirstRun),
     findMany: jest.fn(findManyRuns),
     create: jest.fn(createRun),
     update: jest.fn(updateRun),
     updateMany: jest.fn(updateManyRuns),
+    count: jest.fn(countRuns),
   },
 
   stepRun: {
@@ -2117,7 +2206,9 @@ export const prismaDouble: PrismaDouble = {
 
 const realImplementations = {
   findUniqueRun,
+  findFirstRun,
   findManyRuns,
+  countRuns,
   createRun,
   updateRun,
   updateManyRuns,
@@ -2207,7 +2298,9 @@ export function restoreWorkflowDouble(): void {
   prismaDouble.workflowVersion.findFirst.mockImplementation(realImplementations.findFirstWorkflowVersion);
   prismaDouble.workflowVersion.findUnique.mockImplementation(realImplementations.findUniqueWorkflowVersion);
   prismaDouble.workflowRun.findUnique.mockImplementation(realImplementations.findUniqueRun);
+  prismaDouble.workflowRun.findFirst.mockImplementation(realImplementations.findFirstRun);
   prismaDouble.workflowRun.findMany.mockImplementation(realImplementations.findManyRuns);
+  prismaDouble.workflowRun.count.mockImplementation(realImplementations.countRuns);
   prismaDouble.workflowRun.create.mockImplementation(realImplementations.createRun);
   prismaDouble.workflowRun.update.mockImplementation(realImplementations.updateRun);
   prismaDouble.workflowRun.updateMany.mockImplementation(realImplementations.updateManyRuns);

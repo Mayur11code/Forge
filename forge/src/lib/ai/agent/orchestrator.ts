@@ -71,3 +71,65 @@ export async function startAgentSession({
         return session;
     }, AGENT_TRANSACTION_OPTIONS);
 }
+
+type ContinueAgentSessionInput = {
+    sessionId: string;
+    orgId: string;
+    userId: string;
+    message: ModelMessage;
+};
+
+export async function continueAgentSession({
+    sessionId,
+    orgId,
+    userId,
+    message,
+}: ContinueAgentSessionInput) {
+    return db.$transaction(async (tx) => {
+        const session = await tx.agentSession.findFirst({
+            where: {
+                id: sessionId,
+                orgId,
+                userId,
+            },
+            select: sessionSelect,
+        });
+
+        if (!session) {
+            throw new Error(`Session '${sessionId}' not found for user in organization.`);
+        }
+
+        if (session.status === AgentSessionStatus.RUNNING) {
+            throw new Error("Session is currently processing a turn. Please wait.");
+        }
+
+        await tx.agentSession.update({
+            where: { id: sessionId },
+            data: {
+                status: AgentSessionStatus.RUNNING,
+                errorMessage: null,
+                terminalReason: null,
+            },
+        });
+
+        await createMessage({
+            sessionId: session.id,
+            step: session.currentStep,
+            message,
+            tx,
+        });
+
+        await recordAgentEvent({
+            tx,
+            eventType: "AGENT_LOOP_REQUESTED",
+            sessionId: session.id,
+            aggregateId: `${session.id}:step:${session.currentStep}`,
+            payload: { orgId, sessionId: session.id, expectedStep: session.currentStep },
+        });
+
+        return {
+            ...session,
+            status: AgentSessionStatus.RUNNING,
+        };
+    }, AGENT_TRANSACTION_OPTIONS);
+}

@@ -1,23 +1,31 @@
-import { ChatWorkspace } from "@/features/organizations/components/ai/ChatWorkspace";
-import { WorkflowProposalPanel } from "@/features/organizations/components/ai/WorkflowProposalPanel";
+import { UnifiedChatWorkspace } from "@/features/organizations/components/ai/UnifiedChatWorkspace";
+import { getOrgAccess } from "@/features/organizations/getOrgAccess";
+import { notFound } from "next/navigation";
 
-export default async function DiagnosticsPage({ params }: { params: Promise<{ orgId: string }> }) {
-    const resolvedParams = await params;
+export default async function AiWorkspacePage({
+  params,
+}: {
+  params: Promise<{ orgId: string }>;
+}) {
+  const { orgId } = await params;
+  const orgAccess = await getOrgAccess(orgId);
+
+  if (!orgAccess) {
+    notFound();
+  }
+
   return (
-    <div className="container mx-auto max-w-5xl py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-900">Workspace Diagnostics</h1>
-        <p className="text-slate-500 mt-2">
-          Query your project data, task history, and organizational context using the RAG Engine.
+    <div className="container mx-auto max-w-5xl px-4 py-8">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
+          AI Assistant & Intelligence
+        </h1>
+        <p className="mt-1 text-sm text-zinc-400">
+          Query project data, inspect workflows, and collaborate on automated actions with human-in-the-loop approval.
         </p>
       </div>
-      
-      {/* Mount the Master Component Here */}
-      <ChatWorkspace orgSlug={resolvedParams.orgId} />
 
-      <div className="mt-8">
-        <WorkflowProposalPanel orgSlug={resolvedParams.orgId} />
-      </div>
+      <UnifiedChatWorkspace orgSlug={orgId} />
     </div>
   );
 }

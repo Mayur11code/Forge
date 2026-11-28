@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ProjectSettingsModal from "@/features/projects/components/ProjectSettingsModal";
 import { Archive, Folder, Plus } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 export default async function ProjectsPage({
     params,
@@ -101,17 +102,23 @@ export default async function ProjectsPage({
 
             {/* Project List */}
             {projects.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-zinc-800 p-12 text-center">
-                    <Folder className="w-8 h-8 text-zinc-600 mx-auto mb-3" />
-                    <p className="text-sm font-medium text-zinc-300">
-                        {isArchivedView ? "No archived projects" : "No projects created yet"}
-                    </p>
-                    <p className="text-xs text-zinc-500 mt-1">
-                        {isArchivedView
+                <EmptyState
+                    icon={Folder}
+                    title={isArchivedView ? "No archived projects" : "No projects created yet"}
+                    description={
+                        isArchivedView
                             ? "Projects archived by admins will appear here."
-                            : "Get started by creating your team's first project."}
-                    </p>
-                </div>
+                            : "Get started by creating your team's first project workspace."
+                    }
+                    action={
+                        !isArchivedView && canManageProjects
+                            ? {
+                                  label: "Create First Project",
+                                  href: `/org/${orgId}/projects/new`,
+                              }
+                            : undefined
+                    }
+                />
             ) : (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {projects.map((project) => (

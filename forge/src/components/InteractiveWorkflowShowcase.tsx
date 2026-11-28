@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { Play, RotateCcw, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { DagExecution3DView } from "./DagExecution3DView";
 
 interface NodeData {
   id: string;
@@ -351,164 +352,16 @@ export function InteractiveWorkflowShowcase() {
 
       {/* Main Interactive Stage */}
       <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[460px]">
-        {/* Left 8 Cols: Visual Interactive DAG Graph */}
-        <div className="lg:col-span-8 p-6 relative flex flex-col justify-between overflow-x-auto bg-[#07070a]/95 select-none">
-          {/* Subtle Technical Canvas Grid Background */}
-          <div
-            className="absolute inset-0 pointer-events-none opacity-[0.035]"
-            style={{
-              backgroundImage: `radial-gradient(circle at 1px 1px, #ffffff 1px, transparent 0)`,
-              backgroundSize: "24px 24px",
-            }}
+        {/* Left 8 Cols: 3D Model DAG Executing Viewport */}
+        <div className="lg:col-span-8 relative flex flex-col justify-between overflow-hidden bg-[#07070a]/95 select-none">
+          <DagExecution3DView
+            nodes={nodes}
+            selectedNodeId={selectedNodeId}
+            onSelectNode={setSelectedNodeId}
+            isSimulating={isSimulating}
+            simMode={simMode}
+            activeStepIndex={activeStepIndex}
           />
-
-          {/* Scenario Headline */}
-          <div className="relative z-10 flex items-center justify-between mb-4 pb-2 border-b border-white/[0.06] text-xs font-mono text-zinc-500">
-            <span className="flex items-center gap-2">
-              <span className="text-zinc-400 font-semibold">PIPELINE:</span>
-              <span className="text-zinc-200">E-Commerce Transaction Settlement</span>
-            </span>
-            <span className="text-[11px] text-zinc-400">
-              {simMode === "none" && "STATUS: IDLE"}
-              {simMode === "success" && (
-                <span className="text-zinc-200 font-semibold animate-pulse">
-                  STATUS: EXECUTING ({activeStepIndex + 1}/5)
-                </span>
-              )}
-              {simMode === "rollback" && (
-                <span className="text-amber-400 font-semibold animate-pulse">
-                  STATUS: REVERSING COMPENSATION CASCADE
-                </span>
-              )}
-            </span>
-          </div>
-
-          {/* DAG Visual Nodes Chain */}
-          <div className="relative z-10 my-auto py-6 space-y-4">
-            {nodes.map((node, index) => {
-              const isSelected = selectedNodeId === node.id;
-              const isTrigger = node.kind === "trigger";
-              const hasNext = index < nodes.length - 1;
-
-              return (
-                <div key={node.id} className="relative">
-                  {/* The Node Card */}
-                  <div
-                    onClick={() => setSelectedNodeId(node.id)}
-                    className={`cursor-pointer transition-all duration-200 p-3.5 border rounded-none relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                      isSelected
-                        ? "ring-1 ring-white/40 shadow-[0_0_20px_rgba(255,255,255,0.06)]"
-                        : "hover:border-zinc-500"
-                    } ${
-                      isTrigger
-                        ? "border-amber-500/25 bg-[#0f0e0b]/90 text-amber-200"
-                        : "border-indigo-500/25 bg-[#0c0d16]/90 text-indigo-200"
-                    } ${
-                      node.status === "running"
-                        ? "border-white bg-white/[0.06] shadow-[0_0_15px_rgba(255,255,255,0.15)]"
-                        : ""
-                    } ${
-                      node.status === "error"
-                        ? "border-red-500/50 bg-red-950/20 text-red-300"
-                        : ""
-                    } ${
-                      node.status === "compensating"
-                        ? "border-amber-400 bg-amber-950/30 text-amber-200 animate-pulse"
-                        : ""
-                    }`}
-                  >
-                    {/* Left indicator bar */}
-                    <div
-                      className={`absolute left-0 top-0 bottom-0 w-1 ${
-                        node.status === "running"
-                          ? "bg-white"
-                          : node.status === "success"
-                          ? "bg-zinc-200"
-                          : node.status === "error"
-                          ? "bg-red-500"
-                          : node.status === "compensating"
-                          ? "bg-amber-400"
-                          : isTrigger
-                          ? "bg-amber-500/60"
-                          : "bg-indigo-500/60"
-                      }`}
-                    />
-
-                    {/* Node Metadata & Title */}
-                    <div className="pl-2">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`text-[9px] font-mono px-1.5 py-0.5 border ${
-                            isTrigger
-                              ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
-                              : "border-indigo-500/30 bg-indigo-500/10 text-indigo-300"
-                          }`}
-                        >
-                          {isTrigger ? "TRIGGER" : "ACTION"}
-                        </span>
-                        <span className="font-mono text-xs font-semibold text-zinc-100">
-                          {node.label}
-                        </span>
-                      </div>
-                      <div className="mt-1 font-mono text-[11px] text-zinc-400">
-                        {node.typeBadge} · <span className="text-zinc-500">{node.description}</span>
-                      </div>
-                    </div>
-
-                    {/* Right Status Badge */}
-                    <div className="flex items-center gap-3 sm:self-center font-mono text-xs pl-2 sm:pl-0">
-                      {node.status === "idle" && (
-                        <span className="text-zinc-500 text-[11px]">READY</span>
-                      )}
-                      {node.status === "running" && (
-                        <span className="flex items-center gap-1.5 text-zinc-100 font-medium text-[11px] animate-pulse">
-                          <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                          EXECUTING...
-                        </span>
-                      )}
-                      {node.status === "success" && (
-                        <span className="flex items-center gap-1.5 text-zinc-200 font-medium text-[11px]">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-zinc-100" />
-                          <span>{node.durationMs ? `${node.durationMs}ms` : "OK"}</span>
-                        </span>
-                      )}
-                      {node.status === "error" && (
-                        <span className="flex items-center gap-1.5 text-red-400 font-medium text-[11px]">
-                          <AlertTriangle className="w-3.5 h-3.5" />
-                          <span>FAILED (ROW_LOCK_TIMEOUT)</span>
-                        </span>
-                      )}
-                      {node.status === "compensating" && (
-                        <span className="flex items-center gap-1.5 text-amber-300 font-medium text-[11px]">
-                          <RotateCcw className="w-3.5 h-3.5 animate-spin" />
-                          <span>COMPENSATING...</span>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Connecting Edge Indicator */}
-                  {hasNext && (
-                    <div className="flex items-center justify-center my-1">
-                      <div
-                        className={`h-4 w-[1px] transition-colors duration-300 ${
-                          activeStepIndex === index && isSimulating
-                            ? "bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)] scale-y-125"
-                            : "bg-white/[0.12]"
-                        }`}
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Quick Helper */}
-          <div className="relative z-10 text-[10px] font-mono text-zinc-500 pt-3 border-t border-white/[0.06] flex items-center justify-between">
-            <span>Click any node to inspect atomic contracts & state invariants</span>
-            <span>Click buttons above for live visual execution</span>
-          </div>
         </div>
 
         {/* Right 4 Cols: Live Inspector & State Audit Console */}

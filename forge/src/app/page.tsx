@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import dynamic from "next/dynamic";
 import {
   ArrowRight,
   LogIn,
@@ -18,12 +17,6 @@ import {
 
 import InteractiveWorkflowShowcase from "@/components/InteractiveWorkflowShowcase";
 import OrbitalCarousel from "@/components/OrbitalCarousel";
-
-const CustomCursor = dynamic(
-  () => import("@/components/CustomCursor"),
-  { ssr: false }
-);
-
 import SystemEventsGame from "@/components/SystemEventsGame";
 
 // ============================================================================
@@ -580,10 +573,7 @@ export default function Home() {
       onMouseMove={handleMouseMoveGlobal}
       className="relative min-h-screen bg-[#060608] text-zinc-100 font-sans antialiased selection:bg-zinc-800 selection:text-white overflow-x-hidden"
     >
-      {/* 1. Ultra-Smooth Precision Custom Cursor (SLX Management Style) */}
-      <CustomCursor />
-
-      {/* 2. Restored System Events Falling Mini-Game */}
+      {/* 1. Restored System Events Falling Mini-Game */}
       <SystemEventsGame
         isOpen={isGameOpen}
         onClose={() => setIsGameOpen(false)}

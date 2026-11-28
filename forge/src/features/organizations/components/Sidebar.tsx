@@ -12,6 +12,7 @@ import {
   Settings,
   Users,
   Workflow,
+  Activity,
   Sparkles,
   ShieldCheck,
   Briefcase,
@@ -66,8 +67,9 @@ export function Sidebar({ orgId, currentOrg, orgSummaries = [] }: SidebarProps) 
     // Core Workspace
     { label: "Dashboard", href: `/org/${orgId}/dashboard`, icon: LayoutDashboard, group: "work" },
     { label: "Projects", href: `/org/${orgId}/projects`, icon: Briefcase, group: "work" },
-    { label: "Tasks", href: `/org/${orgId}/Tasks`, icon: CheckSquare, group: "work" },
+    { label: "Tasks", href: `/org/${orgId}/tasks`, icon: CheckSquare, group: "work" },
     { label: "Workflow", href: `/org/${orgId}/workflows`, icon: Workflow, group: "work" },
+    { label: "Runs", href: `/org/${orgId}/runs`, icon: Activity, group: "work" },
 
     // Intelligence & Governance
     { label: "AI Assistant", href: `/org/${orgId}/ai`, icon: Sparkles, group: "intelligence" },
@@ -281,6 +283,25 @@ export function Sidebar({ orgId, currentOrg, orgSummaries = [] }: SidebarProps) 
         {/* Spacer to push Profile & Sign Out to the bottom */}
         <div className="flex-1 min-h-2" />
 
+        {/* Team Preview Indicator (FC-033) */}
+        <div className="group relative flex items-center justify-center w-full my-1">
+          <div
+            data-testid="team-preview-badge"
+            className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 font-mono text-[9px] font-bold tracking-tighter"
+          >
+            V1
+          </div>
+          <div
+            role="tooltip"
+            className="absolute left-full ml-3 px-2.5 py-1 rounded-lg bg-[#14141e] border border-white/10 text-[11px] font-mono text-emerald-300 shadow-2xl pointer-events-none opacity-0 group-hover:opacity-100 transition-all duration-150 z-50 whitespace-nowrap -translate-x-1 group-hover:translate-x-0"
+          >
+            <span className="font-semibold block">Team Preview</span>
+            <span className="text-[10px] text-zinc-400 block font-normal">
+              Developer Edition · All v1 features unlocked
+            </span>
+          </div>
+        </div>
+
         {/* Separator */}
         <div className="h-[1px] w-7 bg-white/[0.08] my-2" />
 
@@ -392,6 +413,12 @@ export function Sidebar({ orgId, currentOrg, orgSummaries = [] }: SidebarProps) 
                 </Link>
               );
             })}
+          </div>
+
+          {/* Team Preview Mobile Indicator (FC-033) */}
+          <div className="my-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between text-[11px] font-mono">
+            <span className="text-emerald-400 font-semibold">Team Preview</span>
+            <span className="text-zinc-400 text-[10px]">Developer Edition</span>
           </div>
 
           <div className="mt-auto border-t border-white/10 pt-3 flex items-center justify-between">

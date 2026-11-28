@@ -25,9 +25,10 @@ interface WorkflowLiveViewerProps {
   initialNodes: AppNode[];
   initialEdges: AppEdge[];
   onNodesUpdate: (nodes: AppNode[]) => void; // Callback to update parent state when nodes change
+  onNodeClick?: (nodeId: string) => void;
 }
 
-function LiveCanvasArea({ runId, initialNodes, initialEdges, onNodesUpdate }: WorkflowLiveViewerProps) {
+function LiveCanvasArea({ runId, initialNodes, initialEdges, onNodesUpdate, onNodeClick }: WorkflowLiveViewerProps) {
   // We still use local state so the SSE hook can update the nodes in real-time
   const [nodes, setNodes, onNodesChange] = useNodesState<AppNode>(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<AppEdge>(initialEdges);
@@ -102,6 +103,7 @@ function LiveCanvasArea({ runId, initialNodes, initialEdges, onNodesUpdate }: Wo
 
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
+        onNodeClick={(_, node) => onNodeClick?.(node.id)}
         nodeTypes={nodeTypes}
         fitView
         colorMode="dark"
