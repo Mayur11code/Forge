@@ -1,47 +1,49 @@
-// src/app/(dashboard)/audit/page.tsx
-"use client";
+// src/app/org/[orgId]/audit/page.tsx
+import React from "react";
+import { notFound } from "next/navigation";
+import { getOrgAccess } from "@/features/organizations/getOrgAccess";
+import { AuditLogTable } from "@/features/audit/components/AuditLogTable";
+import { ShieldCheck } from "lucide-react";
 
-import { useState } from "react";
-import { AuditStreamingView } from "@/features/organizations/components/ai/AuditStreamingView";
+export default async function AuditPage({
+  params,
+}: {
+  params: Promise<{ orgId: string }>;
+}) {
+  const { orgId } = await params;
+  const access = await getOrgAccess(orgId);
 
-export default function AuditPage() {
-  const [rawCodePayload, setRawCodePayload] = useState("");
+  if (!access) {
+    notFound();
+  }
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 p-6">
-      <section className="rounded-xl border border-zinc-800 bg-[#0a0a0a] p-6">
-        <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-zinc-500">
-          Audit input
-        </p>
-
-        <h1 className="mt-1 text-xl font-semibold text-zinc-100">
-          Paste code or technical context
-        </h1>
-
-        <p className="mt-2 text-sm text-zinc-500">
-          Include file paths, relevant source code, logs, or an architecture
-          description. Do not paste secrets, API keys, or production credentials.
-        </p>
-
-        <textarea
-          value={rawCodePayload}
-          onChange={(event) => setRawCodePayload(event.target.value)}
-          placeholder={`Example:
-
-src/app/api/auth/route.ts
-...
-`}
-          rows={14}
-          className="mt-5 w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 p-4 font-mono text-sm leading-6 text-zinc-200 outline-none placeholder:text-zinc-700 focus:border-zinc-600"
-        />
-
-        <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
-          <span>Provide enough context for useful findings.</span>
-          <span>{rawCodePayload.length.toLocaleString()} characters</span>
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/[0.08]">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300">
+              <ShieldCheck className="w-5 h-5 text-cyan-400" />
+            </div>
+            <h1 className="text-xl font-bold tracking-tight text-white">
+              Organization Execution & Security Audit
+            </h1>
+          </div>
+          <p className="text-xs text-zinc-400">
+            Immutable organizational record of workflow executions, saga rollbacks, operator overrides, and security events.
+          </p>
         </div>
-      </section>
 
-      <AuditStreamingView rawCodePayload={rawCodePayload} />
-    </main>
+        <div className="flex items-center gap-2">
+          <span className="px-2.5 py-1 rounded-full border border-white/[0.08] bg-white/[0.02] text-xs font-mono text-zinc-400">
+            Tenant: {access.organization.name}
+          </span>
+        </div>
+      </div>
+
+      {/* Main Audit Log Table */}
+      <AuditLogTable orgId={orgId} />
+    </div>
   );
 }

@@ -208,9 +208,9 @@ describe("Forge H4.3 & H4.4 — Deletion-Time Vector Cleanup, Durability & Casca
       // Attempt 1: DB transaction commits outbox intent, but Cloud Storage delete fails
       mockDeleteFiles.mockResolvedValueOnce({ success: false });
 
-      await expect(deleteAttachment(ATTACHMENT_1)).rejects.toThrow(
-        "Failed to delete file from cloud storage."
-      );
+      const failureResult = await deleteAttachment(ATTACHMENT_1);
+      expect(failureResult.success).toBe(true);
+      expect(failureResult.cleanupPending).toBe(true);
 
       // Verify DB transaction committed outbox intent, and vector delete ran
       expect(mockTransaction).toHaveBeenCalled();
@@ -266,7 +266,7 @@ describe("Forge H4.3 & H4.4 — Deletion-Time Vector Cleanup, Durability & Casca
       expect(mockVectorDeleteByTask).not.toHaveBeenCalled();
     });
 
-    it("vector-store failure is observable and throws out of deleteAttachment", async () => {
+    it("vector-store failure is handled durably with outbox cleanup pending", async () => {
       authMock.mockResolvedValue({ user: { id: USER_A } } as never);
       mockAttachmentFindFirst.mockResolvedValue({
         id: ATTACHMENT_1,
@@ -276,7 +276,9 @@ describe("Forge H4.3 & H4.4 — Deletion-Time Vector Cleanup, Durability & Casca
       });
       mockVectorDeleteByTask.mockRejectedValue(new Error("Pinecone connection timeout"));
 
-      await expect(deleteAttachment(ATTACHMENT_1)).rejects.toThrow("Pinecone connection timeout");
+      const result = await deleteAttachment(ATTACHMENT_1);
+      expect(result.success).toBe(true);
+      expect(result.cleanupPending).toBe(true);
       // DB record and outbox intent are committed so background retry can recover
       expect(mockTransaction).toHaveBeenCalled();
     });

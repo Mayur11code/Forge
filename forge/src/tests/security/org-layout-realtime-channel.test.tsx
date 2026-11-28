@@ -20,6 +20,12 @@ jest.mock("@/features/organizations/components/OrgSwitcher", () => ({
   OrgSwitcher: () => <div data-testid="org-switcher" />,
 }));
 
+jest.mock("@/features/organizations/components/WorkspaceContentShell", () => ({
+  WorkspaceContentShell: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="workspace-content-shell">{children}</div>
+  ),
+}));
+
 jest.mock("@/features/organizations/getOrgAccess", () => ({
   getOrgAccess: jest.fn(),
 }));

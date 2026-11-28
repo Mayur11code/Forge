@@ -458,13 +458,29 @@ async function evaluateOnce(runId: string): Promise<PassResult> {
         (s) => s.status === "COMPENSATION_FAILED",
       );
 
+      const contextObj = (run.context as Record<string, unknown>) ?? {};
+      const isOperatorCancelled = Boolean(contextObj.cancellation);
+
+      const terminalStatus = hasDeadLetters
+        ? "REQUIRES_INTERVENTION"
+        : isOperatorCancelled
+        ? "CANCELLED"
+        : "ROLLED_BACK";
+
       await db.workflowRun.update({
         where: { id: runId },
         data: {
-          status: hasDeadLetters ? "REQUIRES_INTERVENTION" : "ROLLED_BACK",
+          status: terminalStatus,
           completedAt: new Date(),
         },
       });
+
+      // M8 FC-032: Dispatch terminal workflow outcome notification
+      if (terminalStatus === "REQUIRES_INTERVENTION") {
+        import("@/lib/notifications/workflow-notifications").then(({ notifyWorkflowTerminalOutcome }) => {
+          notifyWorkflowTerminalOutcome(runId, terminalStatus).catch(() => {});
+        });
+      }
 
       return { progressed: false, changed: true, terminal: true, fingerprint };
     }
@@ -641,14 +657,21 @@ async function evaluateOnce(runId: string): Promise<PassResult> {
   });
 
   if (allDone) {
+    const finalStatus = latestStepRuns.some((s) => s.status === "FAILED")
+      ? "FAILED"
+      : "COMPLETED";
+
     await db.workflowRun.update({
       where: { id: runId },
       data: {
-        status: latestStepRuns.some((s) => s.status === "FAILED")
-          ? "FAILED"
-          : "COMPLETED",
+        status: finalStatus,
         completedAt: new Date(),
       },
+    });
+
+    // M8 FC-032: Dispatch terminal workflow outcome notification
+    import("@/lib/notifications/workflow-notifications").then(({ notifyWorkflowTerminalOutcome }) => {
+      notifyWorkflowTerminalOutcome(runId, finalStatus).catch(() => {});
     });
 
     return { progressed: false, changed: true, terminal: true, fingerprint };
@@ -759,4 +782,12 @@ export async function advanceWorkflow(runId: string): Promise<AdvanceOutcome> {
     heartbeat.stop();
     await safeRelease();
   }
+}
+
+/**
+ * Safely initiates engine evaluation for reverse saga compensation on a cancelling run.
+ * Preserves the architectural invariant that UI server actions do not call advanceWorkflow directly.
+ */
+export async function initiateWorkflowRollback(runId: string): Promise<string> {
+  return advanceWorkflow(runId);
 }

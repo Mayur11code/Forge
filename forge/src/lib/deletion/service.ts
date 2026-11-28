@@ -393,6 +393,7 @@ export interface DeleteAttachmentResult {
   attachmentId: string;
   orgId: string;
   quotaAdjusted: boolean;
+  cleanupPending: boolean;
   message: string;
 }
 
@@ -559,11 +560,20 @@ export async function deleteAttachmentTransactionally(
       attachmentId,
       orgId,
       quotaAdjusted: true,
+      cleanupPending: false,
       message: "File deleted and quota updated.",
     };
   } catch (externalCleanupError) {
-    // Trigger outbox background dispatch so cleanup is retried until success
+    // Database deletion, vector tombstone, and quota decrement are committed.
+    // Trigger outbox background dispatch so cleanup is retried until success.
     dispatchDomainOutboxBatch(10).catch(() => {});
-    throw externalCleanupError;
+    return {
+      success: true,
+      attachmentId,
+      orgId,
+      quotaAdjusted: true,
+      cleanupPending: true,
+      message: "Attachment record deleted and vector tombstoned. Cloud file cleanup queued for background retry.",
+    };
   }
 }

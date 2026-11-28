@@ -1,13 +1,15 @@
 import { db } from '@/lib/prisma/db';
 import Link from 'next/link';
-import { Plus, Workflow, ArrowRight, Activity } from 'lucide-react';
+import { notFound } from 'next/navigation';
+import { Plus, Workflow, ArrowRight } from 'lucide-react';
 import { getOrgAccess } from '@/features/organizations/getOrgAccess';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 export default async function WorkflowsDashboard({ params }: { params: Promise<{ orgId: string }>}) {
   const { orgId } = await params;
   const access = await getOrgAccess(orgId);
   if (!access) {
-    return <div className="p-8 text-center text-rose-500 font-mono">Unauthorized</div>;
+    notFound();
   }
 
   // 1. Fetch all workflows for this tenant from the database
@@ -51,23 +53,16 @@ export default async function WorkflowsDashboard({ params }: { params: Promise<{
       {/* Grid of Saved DAGs */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {workflows.length === 0 ? (
-          <div className="col-span-full py-16 px-6 border border-white/[0.08] border-dashed rounded-2xl text-center space-y-3 bg-[#0a0a10]/40">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-400 mx-auto">
-              <Workflow size={22} />
-            </div>
-            <h3 className="text-sm font-mono font-bold text-zinc-200">No workflows authored yet</h3>
-            <p className="text-xs font-mono text-zinc-500 max-w-sm mx-auto">
-              Construct visual orchestrations with triggers, action blades, and transactional sagas.
-            </p>
-            <div className="pt-2">
-              <Link
-                href={`/org/${orgId}/workflows/new`}
-                className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-zinc-200 hover:text-white transition-colors"
-              >
-                <span>Launch Canvas Editor</span>
-                <ArrowRight size={13} />
-              </Link>
-            </div>
+          <div className="col-span-full">
+            <EmptyState
+              icon={Workflow}
+              title="No workflows authored yet"
+              description="Construct visual orchestrations with triggers, action blades, and transactional sagas."
+              action={{
+                label: "Create First Workflow",
+                href: `/org/${orgId}/workflows/new`,
+              }}
+            />
           </div>
         ) : (
           workflows.map((wf) => (

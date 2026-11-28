@@ -27,7 +27,7 @@
   <img src="https://img.shields.io/badge/Pinecone-vector-000?logo=pinecone&style=for-the-badge" alt="Pinecone" />
   <img src="https://img.shields.io/badge/UploadThing-storage-000?style=for-the-badge" alt="UploadThing" />
   <img src="https://img.shields.io/badge/Resend-email-000?logo=resend&style=for-the-badge" alt="Resend" />
-  <img src="https://img.shields.io/badge/Razorpay-billing-000?logo=razorpay&style=for-the-badge" alt="Razorpay" />
+  <img src="https://img.shields.io/badge/Edition-Developer%20Preview-000?style=for-the-badge" alt="Developer Preview" />
   <img src="https://img.shields.io/badge/Jest-1%2C978%20tests-000?logo=jest&style=for-the-badge" alt="Jest, 1,978 tests (122 suites)" />
 </p>
 
@@ -282,17 +282,23 @@ root holds the README, the assets, and the documentation.
 ### database
 
 ```bash
-npx prisma migrate deploy   # 36 applied migrations (including outbox, saga & vector models)
-npm run build               # runs `prisma generate` first
+npx prisma migrate deploy   # 38 applied migrations (including outbox, saga, vector, audit & notifications)
+npm run build               # runs `prisma generate` and compiles Next.js with Turbopack
 ```
 
-Seeding is optional and creates a usable login:
+Seeding creates a complete demonstration organization (`forge-demo`) with realistic projects, tasks, immutable workflows, and run history:
 
 ```bash
-npx prisma db seed          # ts-node prisma/seed.ts
+# Windows PowerShell
+$env:SEED_PASSWORD="ForgeDemoSeed123!"
+npm run seed:demo
+
+# Linux / macOS
+export SEED_PASSWORD="ForgeDemoSeed123!"
+npm run seed:demo
 ```
 
-Seeding only needs `DATABASE_URL`. The seed prints its credentials.
+Seeding requires `DATABASE_URL` and `SEED_PASSWORD` (or `ALLOW_INSECURE_SEED=true`). Seed credentials and demo organization details are printed upon completion.
 
 ### environment
 
@@ -319,9 +325,10 @@ use that feature. Three worth knowing about up front:
 ### tests & CI
 
 ```bash
-npm test                    # 122 suites, 1,978 tests
+npm test                                  # 122 suites, 1,978 unit/integration tests
 npm run test:watch
-npm run test:rate-limit:live # Live Upstash Redis rate-limit verification
+npm run test:rate-limit:live               # Live Upstash Redis rate-limit verification
+npx playwright test src/tests/e2e/product-acceptance.test.ts # E2E Acceptance Matrix (J1-J10A & G0-G7)
 ```
 
 Continuous integration is enforced via **GitHub Actions** (`.github/workflows/ci.yml`)
@@ -348,21 +355,22 @@ The codebase has undergone systematic production-grade hardening passes:
 8. **Workflow F-02 — Fail-Safe Compensation Contract & Task Reversal:** Idempotent `createTaskAction.compensate()` with row-level `FOR UPDATE` locking, genuine no-op detection, cascading deletion guards (preventing task deletion when dependent comments/attachments exist), vector head tombstoning, outbox cancellation, and durable `COMPENSATION_TASK_DELETED` audit trail receipts.
 9. **Workflow F-03 — Immutable Workflow Definition Contract & Action Version Pinning:** Capture immutable definition snapshots (`definitionSnapshot`, canonical SHA-256 `definitionHash`) under `SELECT ... FOR SHARE` row locks at workflow ignition. Enforce physical immutability via PostgreSQL `BEFORE INSERT` and `BEFORE UPDATE` database triggers. Strict action versioning registry (`formatActionKey(id, version)`) with pinned core actions (`@1.0.0`).
 10. **Workflow F-04 — Transactional Workflow Outbox & Reliable Queue Dispatch:** PostgreSQL transactional outbox pattern enclosing `StepRun` state transitions and `WorkflowOutbox` dispatch intents in a single database transaction. Colon-free SHA-256 deduplication identifiers for QStash compliance, atomic CAS batch claiming, lease token fencing, expired lease recovery, bounded exponential backoff with dead-letter parking, tenant-scoped operator re-drive, and maintenance sweeper drainage.
+11. **M8 — Audit Log Viewer, Notifications & Attachment UX:** Organization audit log viewer (`/audit`), in-app notification feed drawer with read status tracking, and transactional attachment deletion with instant vector tombstoning.
+12. **M9 — Commercial UX Reset, Navigation Normalization & UI Completeness:** Decommissioned broken Razorpay checkout UX (Developer Edition mode), normalized `/tasks` case routing, and built complete loading skeletons, empty states, and 404 boundaries.
+13. **M10 — Release 1 Acceptance & Product Verification:** Deterministic `forge-demo` seed environment, full 10-journey automated Playwright acceptance suite (`product-acceptance.test.ts`), and operator user guide.
 
 ---
 
 ## status & known limitations
 
-This is a work-in-progress systems portfolio piece, and the following are true
-today. They are listed because a README that only shows the wins is not
-documentation.
+This is an authentic systems engineering piece. The following statuses reflect the exact state of Release 1:
 
 **Security, Tenancy & Execution Integrity**
 
 | issue | detail | status |
 |---|---|:---:|
 | **`I6` — cross-tenant workflow execution** | `startWorkflow` requires verified `orgId` in predicate; `triggerWorkflowRun` enforces `getOrgAccess` session RBAC. | **Resolved** |
-| **Unauthenticated billing order creation** | `create-order` route enforces session `auth()` and requires `membership.role === "ADMIN"`. | **Resolved** |
+| **Unauthenticated billing order creation** | Decommissioned in M9 (`FC-033`). Returns `410 Gone` and operates in Developer Preview. | **Resolved** |
 | **Unauthenticated workflow test route** | `test-run` route enforces session `auth()`, derives `orgId` from membership, and applies `REQUEST_WORKFLOW_TEST_RUN` rate limit. | **Resolved** |
 | **Attachment deletion scope & cascade** | `deleteAttachmentTransactionally` verifies caller membership in the task's project organization and transactionally enqueues domain cleanup. | **Resolved** |
 | **RAG index staleness on task mutation/deletion** | Dual-table generation state (`VectorEntityHead`, `VectorGeneration`), `VectorOutboxEvent` for task mutations, and `DomainOutboxEvent` for cascading task deletions. | **Resolved** |
@@ -370,27 +378,27 @@ documentation.
 | **Live run streaming channel authorization** | `api/pusher/auth/route.ts` authorizes `private-workflow-${runId}` after verifying caller membership in the workflow's organization. | **Resolved** |
 | **Step transition and queue divergence** | F-04 transactional workflow outbox (`WorkflowOutbox`) commits step updates and dispatch intents atomically, eliminating crash-after-commit delivery loss. | **Resolved** |
 | **Workflow definition mutation mid-execution** | F-03 captures immutable definition snapshots under `FOR SHARE` locks; PostgreSQL triggers reject definition changes during active runs. | **Resolved** |
-| **Google sign-in cannot persist** | `PrismaAdapter` is mounted, but the schema has no `Account` / `VerificationToken` model. Credentials sign-in works; OAuth does not. | Open |
-| **`/members` is mock data** | No membership check, and it renders an `Owner`/`Editor`/`Viewer` vocabulary that does not exist in the `Role` enum. | Open |
+| **`/members` RBAC & invitations** | Real PostgreSQL membership management, role enforcement (`ADMIN`, `MANAGER`, `MEMBER`), and token-based invitation links (`FC-022`). | **Resolved** |
+| **Route normalization (`/Tasks` vs `/tasks`)** | Edge Middleware permanent 308 redirect normalizes all paths to lowercase while preserving query parameters (`FC-034`). | **Resolved** |
+| **Onboarding & Organization Switcher** | Self-service registration (`/signup`), organization onboarding (`/onboarding`), and workspace switcher (`/select-org`) fully implemented (`FC-034`). | **Resolved** |
+| **Google sign-in persistence** | `PrismaAdapter` is mounted, but the schema has no `Account` / `VerificationToken` model. Credentials sign-in is active; OAuth is deferred. | Deferred |
+| **Outbound SMTP Email Delivery** | Resend email delivery is deferred pending custom domain DNS records (`FC-006`). Internal notification feed handles alerts. | Deferred |
 
 **Correctness and Wiring**
 
 | issue | detail |
 |---|---|
-| **Workflow triggers from events** | Workflows are triggered manually via the UI canvas Run button, test API, or agent proposal materialization handoff. Event triggers (such as `TASK_CREATED` CDC auto-triggering workflows) are not yet routed into `startWorkflow`. |
-| **`ANALYTICS_EVENT` unhandled in worker router** | When `ANALYTICS_EVENT` is dispatched, the worker router has no configured handler for it, returning `500` by design to trigger QStash retry backoff. |
-| **10 of 23 declared event types have no consumer** | `PROCESS_FILE`, `AI_SUMMARY_REQUESTED`, `CREATE_DEFAULT_ORG`, `SEND_WELCOME_EMAIL`, and others are declared in `EventTypes` but unhandled in the worker switch. |
-| **Two dead-end routes** | `/router` redirects to `/onboarding` and `/select-org`; neither page exists yet. |
-| **Invitations are not emailed automatically** | The invitation link must be copied by hand; email delivery worker currently targets configured development addresses. |
+| **Workflow triggers from events** | Core domain events (`task.created`, `task.updated`, `task.completed`, `project.created`) dispatch through the event router. Manual and simulated execution fully supported. |
+| **Pinecone vector cleanup** | Vector deletion immediately tombstones PostgreSQL records (`deletedAt != null`), instantly revoking search visibility. Remote Pinecone index pruning is batched via outbox worker. |
+| **Commercial Billing** | Decommissioned for Release 1 to eliminate commercial deception. Forge operates in unrestricted Developer Edition / Team Preview mode. |
 
 **Verification & Codebase Health**
 
 - **Automated Test Matrix:** 122 test suites, 1,978 tests passing (100% pass rate) with in-memory Prisma double (`jest.setup-db-guard.ts`).
+- **Product Acceptance Matrix:** 11 Playwright E2E browser tests passing against live Next.js + Neon PostgreSQL, covering Journeys J1–J8, J9A, J10A and Gates G0–G7 (`src/tests/e2e/product-acceptance.test.ts`).
 - **Real-Database Acceptance:** Dedicated Neon PostgreSQL test suites (`*.realdb.test.ts`) verify physical trigger immutability, outbox concurrency, lease token stealing, and saga compensation rollbacks.
 - **Static Analysis & Types:** Strict TypeScript compilation (`npx tsc --noEmit`) passes cleanly; 0 ESLint errors across the entire codebase.
-- **Live Rate Limiting:** Live distributed sliding-window and token-bucket rate limiting verified against Upstash Redis (`npm run test:rate-limit:live`).
-- **Dependencies:** `OPENAI_API_KEY` and `ioredis` are retained dependencies; `TaskBoxv1`, `analytics-worker`, and `ai-worker` are orphaned modules.
-- **URL Casing:** Inconsistent URL casing (`/Tasks`).
+- **Production Build:** Next.js Turbopack build generates 21 static/dynamic routes with zero errors (`npm run build`).
 
 ---
 
@@ -399,8 +407,10 @@ documentation.
 The architecture is documented separately from the code, and the docs are the
 source of truth for intent.
 
-**product completion** — [Release 1 Product Completion Tracker](forge/docs/product/PRODUCT_COMPLETION_TRACKER.md)
-(authoritative single source of truth for all Release 1 capabilities, milestones, acceptance criteria, and status)
+**product completion** — [Release 1 Product Completion Tracker](forge/docs/product/PRODUCT_COMPLETION_TRACKER.md) ·
+[Release 1 Verification Record](forge/docs/product/verification-record.md) ·
+[Demonstrator Walkthrough Script](forge/docs/demo-script.md) ·
+[Operator User Guide](forge/docs/user-guide.md)
 
 **workflows** — [architecture](forge/docs/architecture/workflows/README.md) ·
 [historical assignment 37 archive](forge/docs/archive/workflows/assignment-37/)

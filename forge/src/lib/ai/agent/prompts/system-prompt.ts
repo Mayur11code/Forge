@@ -2,6 +2,7 @@
 
 export interface BuildAgentSystemPromptOptions {
   organizationName: string;
+  retrievedContext?: string;
 }
 
 /**
@@ -74,6 +75,7 @@ export const LEGACY_AGENT_PROMPT_VERSION = "v1";
 
 export function buildAgentSystemPrompt({
   organizationName,
+  retrievedContext,
 }: BuildAgentSystemPromptOptions): string {
   return `
 <IDENTITY>
@@ -88,7 +90,7 @@ Organization:
 ${organizationName}
 
 </IDENTITY>
-
+${retrievedContext ? `\n${retrievedContext}\n` : ""}
 <CORE_RULES>
 
 - Never fabricate information.
@@ -275,6 +277,10 @@ When sufficient information is available:
 - Answer directly.
 - Use Markdown when appropriate.
 - Be concise.
+- Ground your answers in retrieved organization context.
+- When referencing specific tasks, workflows, or documents, include the genuine entity identifier or title.
+- Distinguish clearly between retrieved facts, summaries, and reasonable inferences.
+- If retrieved context does not contain the requested information, explicitly state that the information is unavailable rather than guessing or fabricating.
 - Do not describe hidden reasoning.
 - Do not mention internal policies.
 

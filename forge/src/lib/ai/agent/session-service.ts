@@ -5,6 +5,7 @@ import {
   type Prisma,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma/extended";
+import { AGENT_TRANSACTION_OPTIONS } from "@/lib/prisma/transaction-options";
 import { AGENT_PROMPT_VERSION } from "./prompts/system-prompt";
 import type { AgentTerminalReason } from "./types";
 
@@ -107,6 +108,99 @@ export async function getAgentSessionForUser({
     },
     select: sessionSelect,
   });
+}
+
+/**
+ * List sessions belonging strictly to the authenticated user within the organization.
+ */
+export async function listAgentSessionsForUser({
+  orgId,
+  userId,
+  limit = 25,
+}: {
+  orgId: string;
+  userId: string;
+  limit?: number;
+}) {
+  return prisma.agentSession.findMany({
+    where: {
+      orgId,
+      userId,
+    },
+    select: {
+      ...sessionSelect,
+      messages: {
+        take: 1,
+        orderBy: { createdAt: "asc" },
+        select: {
+          message: true,
+        },
+      },
+      _count: {
+        select: {
+          messages: true,
+          toolExecutions: true,
+        },
+      },
+    },
+    orderBy: { updatedAt: "desc" },
+    take: Math.min(limit, 50),
+  });
+}
+
+/**
+ * Safely delete an inactive session belonging to the authenticated user and organization.
+ * Refuses deletion of RUNNING or WAITING_CONFIRMATION sessions to prevent stranded executions.
+ */
+export async function deleteAgentSessionForUser({
+  sessionId,
+  orgId,
+  userId,
+}: {
+  sessionId: string;
+  orgId: string;
+  userId: string;
+}) {
+  return prisma.$transaction(async (tx) => {
+    const session = await tx.agentSession.findFirst({
+      where: {
+        id: sessionId,
+        orgId,
+        userId,
+      },
+      select: {
+        id: true,
+        status: true,
+      },
+    });
+
+    if (!session) {
+      return { ok: false, code: "NOT_FOUND", error: "Session not found." };
+    }
+
+    if (
+      session.status === AgentSessionStatus.RUNNING ||
+      session.status === AgentSessionStatus.WAITING_CONFIRMATION
+    ) {
+      return {
+        ok: false,
+        code: "ACTIVE_SESSION",
+        error: "Cannot delete an active session. Cancel it or wait for completion first.",
+      };
+    }
+
+    // Clean up outbox events for this session so stale workers cannot resurrect work
+    await tx.agentOutboxEvent.deleteMany({
+      where: { sessionId },
+    });
+
+    // Delete session (cascades to AgentMessage and AgentToolExecution)
+    await tx.agentSession.delete({
+      where: { id: sessionId },
+    });
+
+    return { ok: true, sessionId };
+  }, AGENT_TRANSACTION_OPTIONS);
 }
 
 /**

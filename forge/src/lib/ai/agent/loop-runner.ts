@@ -6,6 +6,7 @@ import {
   AGENT_PROMPT_VERSION,
   buildAgentSystemPrompt,
 } from "./prompts/system-prompt";
+import { retrieveOrganizationContext } from "./services/context-retrieval";
 import { agentTools } from "./tools/registry";
 import { getAgentSessionForWorker } from "./session-service";
 import { decideStepGate, decideToolCalls, decideEmptyTurn } from "./loop-policy";
@@ -122,9 +123,32 @@ export async function runAgentLoop(
     }
   }
 
+  const lastUserMsg = [...dbMessages].reverse().find((m) => {
+    const raw = m.message as Record<string, unknown> | null;
+    return raw?.role === "user";
+  });
+  const userQuery =
+    lastUserMsg && typeof (lastUserMsg.message as Record<string, unknown>)?.content === "string"
+      ? ((lastUserMsg.message as Record<string, unknown>).content as string)
+      : undefined;
+
+  let retrievedContextStr: string | undefined;
+  const currentOrgId = session.organization?.id || (session as { orgId?: string }).orgId;
+  if (currentOrgId) {
+    try {
+      const orgContext = await retrieveOrganizationContext({ orgId: currentOrgId, query: userQuery });
+      retrievedContextStr = orgContext.formattedContext;
+    } catch (ctxErr) {
+      console.warn("[AGENT LOOP RUNNER] Context retrieval error:", ctxErr);
+    }
+  }
+
   const result = await generateText({
     model: effectiveModel,
-    system: buildAgentSystemPrompt({ organizationName: session.organization.name }),
+    system: buildAgentSystemPrompt({
+      organizationName: session.organization?.name ?? "Forge Organization",
+      retrievedContext: retrievedContextStr,
+    }),
     messages,
     tools: agentTools,
   });

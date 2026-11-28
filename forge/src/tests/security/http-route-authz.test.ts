@@ -148,14 +148,15 @@ describe("S2 create-order requires an authenticated ADMIN of the named org", () 
     });
   });
 
-  it("lets an ADMIN through", async () => {
+  it("returns 410 Gone for an authenticated ADMIN and creates no Razorpay subscription (FC-033 decommissioned)", async () => {
     membershipFindUnique.mockResolvedValue({ role: "ADMIN" });
-    razorpayCreate.mockResolvedValue({ id: "sub_1" });
 
     const res = await createOrder(ORG_ID);
 
-    expect(res.status).toBe(200);
-    expect(razorpayCreate).toHaveBeenCalled();
+    expect(res.status).toBe(410);
+    const data = await res.json();
+    expect(data.decommissioned).toBe(true);
+    expect(razorpayCreate).not.toHaveBeenCalled();
   });
 });
 

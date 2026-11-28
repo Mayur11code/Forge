@@ -14,6 +14,7 @@ const config = {
   moduleNameMapper: {
     // Handle module aliases (matching your tsconfig.json paths)
     '^@/(.*)$': '<rootDir>/src/$1',
+    '^react-markdown$': '<rootDir>/src/tests/mocks/react-markdown.tsx',
   },
   // Must run before the test file's own imports, because the provider singleton
   // in src/lib/ai/provider.ts is constructed at module load and throws without

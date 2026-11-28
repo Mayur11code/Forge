@@ -17,6 +17,13 @@ jest.mock("@/lib/ai/agent/status", () => ({
   publishAgentStatus: jest.fn(),
 }));
 
+jest.mock("@/lib/security/rate-limit", () => ({
+  RATE_LIMIT_POLICIES: {
+    REQUEST_AGENT_ACTION: { name: "REQUEST_AGENT_ACTION" },
+  },
+  checkRateLimit: jest.fn().mockResolvedValue({ allowed: true, headers: {} }),
+}));
+
 jest.mock("@/lib/prisma/extended", () => {
   // Required lazily: jest hoists this factory above the test file's imports,
   // so it cannot close over a const declared here. Requiring the helper module

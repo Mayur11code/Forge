@@ -287,6 +287,26 @@ export async function updateTaskInOrg(
         });
       }
 
+      // M8 FC-032: In-app notification on reassignment to a new user
+      if (
+        changes.assigneeId !== undefined &&
+        changes.assigneeId !== null &&
+        changes.assigneeId !== existing.assigneeId &&
+        (!actor.userId || actor.userId !== changes.assigneeId)
+      ) {
+        const { createNotification } = await import("@/lib/notifications/service");
+        await createNotification({
+          orgId: actor.orgId,
+          recipientUserId: changes.assigneeId,
+          type: "TASK_ASSIGNED",
+          title: "Task Reassigned to You",
+          body: `You have been assigned to task "${updated.title}".`,
+          actionUrl: `/org/${actor.orgId}/projects/${existing.projectId}/tasks/${updated.id}`,
+          idempotencyKey: `task:reassign:${updated.id}:${changes.assigneeId}:${Date.now()}`,
+          tx,
+        });
+      }
+
       return updated;
     });
 

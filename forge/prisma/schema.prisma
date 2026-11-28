@@ -45,6 +45,7 @@ enum WorkflowExecutionStatus {
   ROLLING_BACK
   ROLLED_BACK
   REQUIRES_INTERVENTION
+  CANCELLED
 }
 
 enum StepExecutionStatus {
@@ -440,6 +441,9 @@ model User {
   comments    Comment[]
   agentSessions AgentSession[]
   createdApiKeys OrganizationApiKey[]
+  securityAuditEvents SecurityAuditEvent[]
+  notifications       Notification[]
+  notificationPreferences NotificationPreference[]
 }
 
 model Project {
@@ -496,6 +500,9 @@ model Organization {
   workflows   Workflow[]
   agentSessions AgentSession[]
   apiKeys       OrganizationApiKey[]
+  securityAuditEvents SecurityAuditEvent[]
+  notifications       Notification[]
+  notificationPreferences NotificationPreference[]
 }
 
 model Membership {
@@ -988,4 +995,68 @@ model WorkflowTriggerDispatch {
   @@index([orgId, status])
   @@index([status, leaseExpiresAt])
 }
+
+// ============================================================================
+// M8: Audit & Notification Models (FC-031, FC-032)
+// ============================================================================
+
+model SecurityAuditEvent {
+  id          String    @id @default(cuid())
+  orgId       String
+  actorUserId String?
+  eventType   String
+  entityType  String?
+  entityId    String?
+  status      String    @default("SECURITY_BLOCKED")
+  message     String    @db.Text
+  metadata    Json?
+  ipAddress   String?
+  createdAt   DateTime  @default(now())
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  actor        User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, createdAt])
+  @@index([eventType])
+}
+
+model Notification {
+  id              String    @id @default(cuid())
+  orgId           String
+  recipientUserId String
+  type            String
+  title           String
+  body            String    @db.Text
+  isRead          Boolean   @default(false)
+  readAt          DateTime?
+  actionUrl       String?
+  metadata        Json?
+  idempotencyKey  String    @unique
+  createdAt       DateTime  @default(now())
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  recipient    User         @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, recipientUserId, isRead, createdAt])
+  @@index([recipientUserId, createdAt])
+  @@index([idempotencyKey])
+}
+
+model NotificationPreference {
+  id              String   @id @default(cuid())
+  orgId           String
+  userId          String
+  taskAssigned    Boolean  @default(true)
+  workflowSuccess Boolean  @default(true)
+  workflowFailed  Boolean  @default(true)
+  emailEnabled    Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId])
+  @@index([orgId, userId])
+}
+
 

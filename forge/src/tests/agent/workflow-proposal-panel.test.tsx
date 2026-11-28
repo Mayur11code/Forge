@@ -20,8 +20,22 @@ import { WorkflowProposalPanel } from "@/features/organizations/components/ai/Wo
 import { buildProposalReviewModel } from "@/lib/ai/agent/services/proposal-review";
 import type { WorkflowProposal } from "@/lib/workflow-types/workflow-proposal";
 
+jest.mock("@/lib/auth/auth", () => ({ auth: jest.fn() }));
+
+jest.mock("@/features/organizations/getOrgAccess", () => ({
+  getOrgAccess: jest.fn().mockResolvedValue({
+    organization: { id: "clx_org_a", name: "Acme", slug: "acme" },
+    membership: { role: "ADMIN" },
+    userId: "clx_user_a",
+  }),
+}));
+
 jest.mock("@/features/organizations/components/ai/ChatWorkspace", () => ({
   ChatWorkspace: () => <div data-testid="chat-workspace" />,
+}));
+
+jest.mock("@/features/organizations/components/ai/UnifiedChatWorkspace", () => ({
+  UnifiedChatWorkspace: () => <div data-testid="unified-chat-workspace" />,
 }));
 
 // Assignment 37.10. The preview's own rendering is covered by
@@ -726,14 +740,13 @@ describe("WorkflowProposalPanel — terminal outcomes after refresh", () => {
 });
 
 describe("AI page composition", () => {
-  it("mounts the workflow proposal panel alongside the chat workspace", async () => {
+  it("mounts the workspace container on the AI page", async () => {
     const element = await DiagnosticsPage({
       params: Promise.resolve({ orgId: ORG_SLUG }),
     });
 
     render(element);
 
-    expect(screen.getByLabelText("Workflow builder")).toBeInTheDocument();
-    expect(screen.getByTestId("chat-workspace")).toBeInTheDocument();
+    expect(screen.getByTestId("unified-chat-workspace")).toBeInTheDocument();
   });
 });
