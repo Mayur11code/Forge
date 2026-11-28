@@ -16,37 +16,37 @@ import {
   logCredentialFailover,
 } from '@/lib/security/credential-rotation';
 
-// 1. Environment and Profile Check via Centralized Zod Validation
-const { apiKey, fallbackApiKey, indexName } = getVectorEnv();
-
-// 2. The Singleton Instantiator
-const pineconeClientSingleton = () => {
-  return new Pinecone({ apiKey });
-};
-
-// Prevent TypeScript from throwing errors on global property access
+// 1. Lazy Pinecone Singleton & Index Resolver
 declare global {
-  var pineconeGlobal: undefined | ReturnType<typeof pineconeClientSingleton>;
-  var pineconeFallbackGlobal: undefined | ReturnType<typeof pineconeClientSingleton>;
+  // eslint-disable-next-line no-var
+  var pineconeGlobal: undefined | Pinecone;
+  // eslint-disable-next-line no-var
+  var pineconeFallbackGlobal: undefined | Pinecone;
+  // eslint-disable-next-line no-var
+  var pineconeIndexNameGlobal: undefined | string;
 }
 
-// In development, persist the client across hot-reloads via globalThis
-const pinecone = globalThis.pineconeGlobal ?? pineconeClientSingleton();
-const pineconeFallback = fallbackApiKey
-  ? (globalThis.pineconeFallbackGlobal ?? new Pinecone({ apiKey: fallbackApiKey }))
-  : null;
-
-if (process.env.NODE_ENV !== 'production') {
-  globalThis.pineconeGlobal = pinecone;
-  if (pineconeFallback) {
-    globalThis.pineconeFallbackGlobal = pineconeFallback;
+function getPineconeInstances() {
+  if (!globalThis.pineconeGlobal) {
+    const { apiKey, fallbackApiKey, indexName } = getVectorEnv();
+    globalThis.pineconeGlobal = new Pinecone({ apiKey });
+    if (fallbackApiKey) {
+      globalThis.pineconeFallbackGlobal = new Pinecone({ apiKey: fallbackApiKey });
+    }
+    globalThis.pineconeIndexNameGlobal = indexName;
   }
+  return {
+    pinecone: globalThis.pineconeGlobal,
+    pineconeFallback: globalThis.pineconeFallbackGlobal ?? null,
+    indexName: globalThis.pineconeIndexNameGlobal ?? "forge-vector",
+  };
 }
 
-// 3. Export the Strongly-Typed Raw Index
-// By passing the Generic <T>, the Pinecone SDK automatically provides
-// type checking and autocomplete for our specific metadata fields on queries.
-export const getRawPineconeIndex = <T extends RecordMetadata = RecordMetadata>() => pinecone.index<T>(indexName);
+// 2. Export the Strongly-Typed Raw Index
+export const getRawPineconeIndex = <T extends RecordMetadata = RecordMetadata>() => {
+  const { pinecone, indexName } = getPineconeInstances();
+  return pinecone.index<T>(indexName);
+};
 
 
 
@@ -91,6 +91,7 @@ export function getTenantVectorStore(orgId: string) {
   const primaryIndex = getRawPineconeIndex();
   const primaryNamespace = primaryIndex.namespace(orgId);
 
+  const { pineconeFallback, indexName } = getPineconeInstances();
   const fallbackNamespace = pineconeFallback
     ? pineconeFallback.index<VectorMetadata>(indexName).namespace(orgId)
     : null;

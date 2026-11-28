@@ -131,6 +131,20 @@ jobs:
       NEXT_DISABLE_VERSION_CHECK: 1
       NEXTAUTH_SECRET: ci-test-secret-at-least-32-chars-long!
       NEXTAUTH_URL: http://localhost:3000
+      DATABASE_URL: postgresql://postgres:testpassword@localhost:5432/forge_test?schema=public
+      DIRECT_URL: postgresql://postgres:testpassword@localhost:5432/forge_test?schema=public
+      UPSTASH_REDIS_REST_URL: https://mock-redis.upstash.io
+      UPSTASH_REDIS_REST_TOKEN: mock_redis_token
+      QSTASH_URL: https://mock-qstash.upstash.io
+      QSTASH_TOKEN: mock_qstash_token
+      QSTASH_CURRENT_SIGNING_KEY: mock_current_signing_key_32chars!
+      QSTASH_NEXT_SIGNING_KEY: mock_next_signing_key_32chars!
+      PINECONE_API_KEY_PROD: mock_pinecone_key_prod
+      PINECONE_INDEX_PROD: forge-index-prod
+      PINECONE_API_KEY_DEV: mock_pinecone_key_dev
+      PINECONE_INDEX_DEV: forge-index-dev
+      AI_PROVIDER: gemini
+      GEMINI_API_KEY: mock_gemini_api_key_ci
 
     steps:
       - uses: actions/checkout@v4
