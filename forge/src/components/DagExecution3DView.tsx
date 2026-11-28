@@ -311,7 +311,7 @@ export function DagExecution3DView({
 
     // 9. Animation Render Loop
     let animId: number;
-    let clock = new THREE.Clock();
+    const clock = new THREE.Clock();
 
     const animate = () => {
       animId = requestAnimationFrame(animate);

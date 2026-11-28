@@ -16,7 +16,7 @@ export interface OrganizationContext {
 }
 
 /**
- * Clean and airgap retrieved text against prompt injection attempts.
+ * Clean and airgap retrieved text against prompt injection attacks.
  * Prevents adversarial document text from being interpreted as system instructions.
  */
 function sanitizeRetrievedText(text: string): string {

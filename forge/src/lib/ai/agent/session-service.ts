@@ -5,6 +5,7 @@ import {
   type Prisma,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma/extended";
+import { AGENT_TRANSACTION_OPTIONS } from "@/lib/prisma/transaction-options";
 import { AGENT_PROMPT_VERSION } from "./prompts/system-prompt";
 import type { AgentTerminalReason } from "./types";
 
@@ -199,7 +200,7 @@ export async function deleteAgentSessionForUser({
     });
 
     return { ok: true, sessionId };
-  });
+  }, AGENT_TRANSACTION_OPTIONS);
 }
 
 /**
