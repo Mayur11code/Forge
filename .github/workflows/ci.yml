@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "feat/**"]
   pull_request:
     branches: ["main"]
 
@@ -18,7 +18,7 @@ defaults:
 
 jobs:
   verify:
-    name: Typecheck, test and lint
+    name: Typecheck, Unit Tests & Lint
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -45,17 +45,107 @@ jobs:
       # carrying `/// <reference types="next/image-types/global" />`, which is
       # what declares `*.png` and friends - so without this, `tsc` fails on any
       # static asset import. `next typegen` writes it without running a full
-      # build, which is why there is no build step in this workflow.
+      # build.
       - name: Generate Next type definitions
         run: npx next typegen
 
       - name: Typecheck
         run: npx tsc --noEmit
 
-      # The suite runs against an in-memory Prisma double, so no database
-      # service or migration step is needed here.
-      - name: Test
+      # In-memory double unit & integration test suite
+      - name: Unit & Integration Tests (Mock DB)
         run: npm test
 
       - name: Lint
         run: npm run lint
+
+  test-realdb:
+    name: Real Database Tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: testpassword
+          POSTGRES_DB: forge_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:testpassword@localhost:5432/forge_test?schema=public
+      DIRECT_URL: postgresql://postgres:testpassword@localhost:5432/forge_test?schema=public
+      NODE_ENV: test
+      NEXTAUTH_SECRET: ci-test-secret-at-least-32-chars-long!
+      NEXTAUTH_URL: http://localhost:3000
+      AI_PROVIDER: gemini
+      GEMINI_API_KEY: ci_mock_gemini_key
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: forge/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      # Apply Prisma migrations to the real PostgreSQL container
+      - name: Deploy Prisma Migrations to PostgreSQL
+        run: npx prisma migrate deploy
+
+      # Run Real Database Test Suites
+      - name: Run Real Database Acceptance Tests
+        run: |
+          npm run test:realdb -- \
+            src/tests/projects/task-lifecycle.realdb.test.ts \
+            src/tests/events/domain-outbox.realdb.test.ts \
+            src/tests/auth/membership-invitation.realdb.test.ts \
+            src/tests/security/i6-cross-tenant.realdb.test.ts \
+            src/tests/workflow/workflow-outbox.realdb.test.ts \
+            src/tests/workflow/m6-operator-controls.realdb.test.ts \
+            src/tests/audit/fc031-audit-isolation.realdb.test.ts \
+            src/tests/attachments/fc030-attachment-concurrency.realdb.test.ts
+
+  build:
+    name: Next.js Production Build
+    needs: [verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      NEXT_DISABLE_VERSION_CHECK: 1
+      NEXTAUTH_SECRET: ci-test-secret-at-least-32-chars-long!
+      NEXTAUTH_URL: http://localhost:3000
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: forge/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --include=dev
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Next.js Build
+        run: npx next build

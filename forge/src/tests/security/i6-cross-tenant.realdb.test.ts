@@ -45,6 +45,17 @@ jest.mock("@/lib/auth/auth", () => ({ auth: jest.fn() }));
 jest.mock("@/lib/workflow/execution/evaluator", () => ({
   advanceWorkflow: jest.fn(),
 }));
+jest.mock("@/lib/security/rate-limit", () => {
+  const actual = jest.requireActual("@/lib/security/rate-limit");
+  return {
+    ...actual,
+    checkRateLimit: jest.fn().mockResolvedValue({
+      allowed: true,
+      status: 200,
+      headers: {},
+    }),
+  };
+});
 
 import { db } from "@/lib/prisma/db";
 import { auth } from "@/lib/auth/auth";
@@ -52,6 +63,7 @@ import { advanceWorkflow } from "@/lib/workflow/execution/evaluator";
 import { startWorkflow } from "@/lib/workflow/execution/trigger";
 import { triggerWorkflowRun } from "@/app/actions/workflows/workflow-run";
 import { POST } from "@/app/api/workflow/test/[workflowId]/test-run/route";
+import { computeWorkflowDefinitionHash } from "@/lib/workflow/validation/canonical-hash";
 
 // A real (cold) Neon connection takes several seconds to establish; the default
 // Jest 5s hook timeout is far too short and produces a misleading "hook
@@ -138,15 +150,94 @@ beforeAll(async () => {
   });
 
   workflowA = await db.workflow.create({
-    data: { name: `${TAG} workflow A`, orgId: orgA.id },
+    data: { name: `${TAG} workflow A`, orgId: orgA.id, isActive: true },
     select: { id: true },
   });
   createdWorkflowIds.push(workflowA.id);
+
+  const defA = {
+    id: "wf_a_def",
+    name: `${TAG} workflow A`,
+    steps: {
+      step_1: {
+        id: "step_1",
+        kind: "ACTION" as const,
+        action: "task.create",
+        isCritical: false,
+        config: { title: "Step 1 Task" },
+        dependsOn: [],
+      },
+    },
+  };
+  const hashA = computeWorkflowDefinitionHash({
+    snapshotSchemaVersion: 1,
+    workflowId: workflowA.id,
+    workflowName: `${TAG} workflow A`,
+    definition: defA,
+    actionManifest: [],
+    createdAt: new Date().toISOString(),
+  });
+  const versionA = await db.workflowVersion.create({
+    data: {
+      workflowId: workflowA.id,
+      orgId: orgA.id,
+      versionNumber: 1,
+      name: "Version 1",
+      definition: defA,
+      definitionHash: hashA,
+      uiNodes: [],
+      uiEdges: [],
+    },
+  });
+  await db.workflow.update({
+    where: { id: workflowA.id },
+    data: { publishedVersionId: versionA.id },
+  });
+
   workflowB = await db.workflow.create({
-    data: { name: `${TAG} workflow B`, orgId: orgB.id },
+    data: { name: `${TAG} workflow B`, orgId: orgB.id, isActive: true },
     select: { id: true },
   });
   createdWorkflowIds.push(workflowB.id);
+
+  const defB = {
+    id: "wf_b_def",
+    name: `${TAG} workflow B`,
+    steps: {
+      step_1: {
+        id: "step_1",
+        kind: "ACTION" as const,
+        action: "task.create",
+        isCritical: false,
+        config: { title: "Step 1 Task" },
+        dependsOn: [],
+      },
+    },
+  };
+  const hashB = computeWorkflowDefinitionHash({
+    snapshotSchemaVersion: 1,
+    workflowId: workflowB.id,
+    workflowName: `${TAG} workflow B`,
+    definition: defB,
+    actionManifest: [],
+    createdAt: new Date().toISOString(),
+  });
+  const versionB = await db.workflowVersion.create({
+    data: {
+      workflowId: workflowB.id,
+      orgId: orgB.id,
+      versionNumber: 1,
+      name: "Version 1",
+      definition: defB,
+      definitionHash: hashB,
+      uiNodes: [],
+      uiEdges: [],
+    },
+  });
+  await db.workflow.update({
+    where: { id: workflowB.id },
+    data: { publishedVersionId: versionB.id },
+  });
 
   advanceWorkflowMock.mockResolvedValue(undefined);
 });
@@ -180,6 +271,10 @@ afterAll(async () => {
             })
           ).map((w) => w.id);
 
+    await db.workflow.updateMany({
+      where: { id: { in: workflowIds } },
+      data: { publishedVersionId: null },
+    });
     await db.workflowRun.deleteMany({
       where: { workflowId: { in: workflowIds } },
     });

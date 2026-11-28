@@ -357,7 +357,7 @@ The codebase has undergone systematic production-grade hardening passes:
 10. **Workflow F-04 — Transactional Workflow Outbox & Reliable Queue Dispatch:** PostgreSQL transactional outbox pattern enclosing `StepRun` state transitions and `WorkflowOutbox` dispatch intents in a single database transaction. Colon-free SHA-256 deduplication identifiers for QStash compliance, atomic CAS batch claiming, lease token fencing, expired lease recovery, bounded exponential backoff with dead-letter parking, tenant-scoped operator re-drive, and maintenance sweeper drainage.
 11. **M8 — Audit Log Viewer, Notifications & Attachment UX:** Organization audit log viewer (`/audit`), in-app notification feed drawer with read status tracking, and transactional attachment deletion with instant vector tombstoning.
 12. **M9 — Commercial UX Reset, Navigation Normalization & UI Completeness:** Decommissioned broken Razorpay checkout UX (Developer Edition mode), normalized `/tasks` case routing, and built complete loading skeletons, empty states, and 404 boundaries.
-13. **M10 — Release 1 Acceptance & Product Verification:** Deterministic `forge-demo` seed environment, full 10-journey automated Playwright acceptance suite (`product-acceptance.test.ts`), and operator user guide.
+13. **M10 — Release 1 Acceptance & Product Verification (ACCEPTED WITH EXPLICIT DEFERRALS):** Deterministic `forge-demo` seed environment, full 10-journey automated Playwright acceptance suite (`product-acceptance.test.ts`), and operator user guide. Formally accepted by repository owner; Milestone M11 unblocked.
 
 ---
 

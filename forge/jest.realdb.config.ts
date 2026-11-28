@@ -31,6 +31,8 @@ const createJestConfig = nextJest({
 const config = {
   coverageProvider: "v8",
   testEnvironment: "node",
+  testMatch: ["<rootDir>/src/tests/**/*.realdb.test.ts"],
+  testPathIgnorePatterns: ["<rootDir>/src/tests/e2e/"],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
   },
