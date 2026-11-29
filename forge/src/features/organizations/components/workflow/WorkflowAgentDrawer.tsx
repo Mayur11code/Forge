@@ -397,16 +397,16 @@ export function WorkflowAgentDrawer({
 
   return (
     <div
-      className={`absolute top-4 right-4 z-30 transition-all duration-300 flex flex-col ${
+      className={`absolute top-4 right-4 z-30 transition-all duration-300 flex flex-col rounded-none border border-white/[0.12] bg-[#09090d]/98 backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.95)] ${
         isMinimized
-          ? "w-72 rounded-2xl border border-white/[0.1] bg-[#09090d]/95 backdrop-blur-2xl shadow-2xl p-3"
-          : "w-96 sm:w-[420px] max-h-[calc(100vh-100px)] rounded-2xl border border-white/[0.1] bg-[#09090d]/95 backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden"
+          ? "w-72 p-3"
+          : "w-96 sm:w-[420px] max-h-[calc(100vh-100px)] overflow-hidden"
       }`}
     >
       {/* Header Bar */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.06] shrink-0 bg-white/[0.01]">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] shrink-0 bg-white/[0.01]">
         <div className="flex items-center gap-2.5">
-          <span className="px-2 py-0.5 rounded-md bg-white text-zinc-950 font-mono text-[9px] font-bold tracking-wider">
+          <span className="px-2 py-0.5 bg-white text-zinc-950 font-mono text-[9px] font-bold tracking-wider rounded-none">
             F // AI
           </span>
           <div className="flex flex-col">
@@ -423,7 +423,7 @@ export function WorkflowAgentDrawer({
           <button
             type="button"
             onClick={() => setIsMinimized((v) => !v)}
-            className="p-1 rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition-colors"
+            className="p-1 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition-colors rounded-none"
             title={isMinimized ? "Expand" : "Minimize"}
           >
             {isMinimized ? <Maximize2 size={13} /> : <Minimize2 size={13} />}
@@ -431,7 +431,7 @@ export function WorkflowAgentDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition-colors"
+            className="p-1 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition-colors rounded-none"
             title="Close Assistant"
           >
             <X size={14} />
@@ -442,7 +442,7 @@ export function WorkflowAgentDrawer({
       {!isMinimized && (
         <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
           {error && (
-            <div className="p-3 rounded-xl border border-rose-500/20 bg-rose-500/[0.05] text-rose-300 text-xs font-mono flex items-start gap-2">
+            <div className="p-3 border border-rose-500/30 bg-rose-500/[0.05] text-rose-300 text-xs font-mono flex items-start gap-2 rounded-none">
               <AlertCircle size={14} className="shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -451,17 +451,18 @@ export function WorkflowAgentDrawer({
           {/* 1. Prompt Input State */}
           {!sessionId && (
             <div className="space-y-3">
-              <p className="text-xs font-mono text-zinc-400 leading-relaxed">
+              {/* Refined non-pixelated typography */}
+              <p className="text-xs font-sans text-zinc-300 font-normal leading-relaxed antialiased tracking-normal">
                 Describe the workflow you want to construct. The agent will formulate a DAG topology, clarify missing requirements, and preview it directly on this canvas.
               </p>
 
-              <form onSubmit={handleStartWorkflow} className="space-y-2.5">
+              <form onSubmit={handleStartWorkflow} className="space-y-3">
                 <textarea
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="e.g. When a new customer sign-up occurs, trigger onboarding tasks, verify billing tier, and dispatch notifications..."
                   rows={4}
-                  className="w-full resize-none rounded-xl border border-white/[0.08] bg-white/[0.02] p-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-white/30 focus:ring-1 focus:ring-white/10 transition-all"
+                  className="w-full resize-none rounded-none border border-white/[0.1] bg-black/60 p-3.5 text-xs font-sans text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-white/40 focus:ring-0 transition-all shadow-inner"
                 />
 
                 <div className="space-y-1.5">
@@ -474,7 +475,7 @@ export function WorkflowAgentDrawer({
                         key={idx}
                         type="button"
                         onClick={() => setPrompt(preset)}
-                        className="text-left p-2 rounded-lg border border-white/[0.04] bg-white/[0.01] hover:bg-white/[0.04] hover:border-white/[0.1] text-[11px] font-mono text-zinc-400 hover:text-zinc-200 transition-all truncate"
+                        className="text-left p-2.5 rounded-none border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/20 text-xs font-sans text-zinc-300 hover:text-white transition-all truncate"
                       >
                         {preset}
                       </button>
@@ -485,12 +486,12 @@ export function WorkflowAgentDrawer({
                 <button
                   type="submit"
                   disabled={!prompt.trim() || isStarting}
-                  className="w-full mt-2 flex items-center justify-center gap-2 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-mono text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_0_20px_rgba(255,255,255,0.15)]"
+                  className="w-full mt-2 flex items-center justify-center gap-2 py-2.5 rounded-none bg-white hover:bg-zinc-200 text-zinc-950 font-sans text-xs font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_0_20px_rgba(255,255,255,0.15)]"
                 >
                   {isStarting ? (
                     <>
                       <Loader2 size={13} className="animate-spin text-zinc-950" />
-                      <span>Synthesizing...</span>
+                      <span>Synthesizing Workflow...</span>
                     </>
                   ) : (
                     <>
@@ -505,7 +506,7 @@ export function WorkflowAgentDrawer({
 
           {/* 2. Live Agent Reasoning Stage */}
           {sessionId && view?.status === "RUNNING" && !view.clarification && !view.pendingProposal && (
-            <div className="p-4 rounded-xl border border-white/[0.06] bg-white/[0.02] space-y-3">
+            <div className="p-4 rounded-none border border-white/[0.08] bg-white/[0.02] space-y-3">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-zinc-300 animate-ping" />
                 <span className="text-xs font-mono font-semibold text-zinc-200">
@@ -514,7 +515,7 @@ export function WorkflowAgentDrawer({
                   {aiStage === 3 && "[STAGE 3/3] Compiling and verifying DAG topology..."}
                 </span>
               </div>
-              <p className="text-[11px] font-mono text-zinc-500 leading-relaxed">
+              <p className="text-xs font-sans text-zinc-400 leading-relaxed font-light">
                 Analyzing requirements to construct a safe event-driven pipeline.
               </p>
             </div>
@@ -527,7 +528,7 @@ export function WorkflowAgentDrawer({
                 <HelpCircle size={14} />
                 <span>Clarification Required</span>
               </div>
-              <p className="text-[11px] font-mono text-zinc-400">
+              <p className="text-xs font-sans text-zinc-300 leading-relaxed">
                 The agent needs additional parameter specifications before generating the workflow proposal.
               </p>
 
@@ -538,9 +539,9 @@ export function WorkflowAgentDrawer({
                   return (
                     <div
                       key={field.field}
-                      className="p-3 rounded-xl border border-white/[0.06] bg-white/[0.02] space-y-2"
+                      className="p-3 rounded-none border border-white/[0.08] bg-white/[0.02] space-y-2"
                     >
-                      <label className="text-xs font-mono font-medium text-zinc-200 block">
+                      <label className="text-xs font-sans font-medium text-zinc-200 block">
                         {field.question}
                       </label>
                       <p className="text-[10px] font-mono text-zinc-500">
@@ -556,7 +557,7 @@ export function WorkflowAgentDrawer({
                               [field.field]: e.target.value,
                             }))
                           }
-                          className="w-full rounded-lg border border-white/[0.1] bg-[#121218] p-2 text-xs font-mono text-zinc-200 focus:outline-none focus:border-white/30"
+                          className="w-full rounded-none border border-white/[0.1] bg-[#121218] p-2 text-xs font-sans text-zinc-200 focus:outline-none focus:border-white/30"
                         >
                           <option value="">Select an option...</option>
                           {field.candidateValues?.map((cand, cIdx) => (
@@ -578,7 +579,7 @@ export function WorkflowAgentDrawer({
                             }))
                           }
                           placeholder="Specify parameter value..."
-                          className="w-full rounded-lg border border-white/[0.1] bg-[#121218] p-2 text-xs font-mono text-zinc-200 focus:outline-none focus:border-white/30"
+                          className="w-full rounded-none border border-white/[0.1] bg-[#121218] p-2 text-xs font-sans text-zinc-200 focus:outline-none focus:border-white/30"
                         />
                       )}
                     </div>
@@ -589,7 +590,7 @@ export function WorkflowAgentDrawer({
               <button
                 type="submit"
                 disabled={isSubmittingClarification}
-                className="w-full py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-mono text-xs font-bold transition-all disabled:opacity-40 shadow-sm"
+                className="w-full py-2.5 rounded-none bg-white hover:bg-zinc-200 text-zinc-950 font-sans text-xs font-semibold transition-all disabled:opacity-40 shadow-sm"
               >
                 {isSubmittingClarification ? "Submitting Answers..." : "Submit Clarification"}
               </button>
@@ -599,7 +600,7 @@ export function WorkflowAgentDrawer({
           {/* 4. Proposal Generated & Live Preview */}
           {sessionId && view?.pendingProposal?.proposal && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
+              <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 size={14} className="text-emerald-400" />
                   <span className="text-xs font-mono font-bold text-zinc-100">
@@ -612,11 +613,11 @@ export function WorkflowAgentDrawer({
               </div>
 
               <div className="space-y-1">
-                <h4 className="text-sm font-mono font-semibold text-zinc-100">
+                <h4 className="text-sm font-sans font-semibold text-zinc-100">
                   {view.pendingProposal.proposal.name}
                 </h4>
                 {view.pendingProposal.proposal.description && (
-                  <p className="text-xs font-mono text-zinc-400 leading-relaxed">
+                  <p className="text-xs font-sans text-zinc-300 leading-relaxed font-light">
                     {view.pendingProposal.proposal.description}
                   </p>
                 )}
@@ -641,20 +642,20 @@ export function WorkflowAgentDrawer({
                         <div
                           key={stepRef}
                           onClick={() => handleToggleCriticality(stepRef)}
-                          className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between text-xs font-mono ${
+                          className={`p-2.5 rounded-none border cursor-pointer transition-all flex items-center justify-between text-xs font-sans ${
                             isCritical
                               ? "border-rose-500/30 bg-rose-500/[0.05] text-rose-200"
-                              : "border-white/[0.06] bg-white/[0.02] text-zinc-300 hover:border-white/15"
+                              : "border-white/[0.08] bg-white/[0.02] text-zinc-300 hover:border-white/20"
                           }`}
                         >
                           <div className="flex flex-col min-w-0 pr-2">
                             <span className="font-semibold truncate">{stepRef}</span>
-                            <span className="text-[10px] text-zinc-500 truncate">
+                            <span className="text-[10px] text-zinc-500 truncate font-mono">
                               Action: {step.action}
                             </span>
                           </div>
                           <span
-                            className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider shrink-0 ${
+                            className={`px-2 py-0.5 rounded-none text-[9px] font-bold uppercase tracking-wider shrink-0 ${
                               isCritical
                                 ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
                                 : "bg-white/[0.04] text-zinc-500 border border-white/[0.06]"
@@ -670,12 +671,12 @@ export function WorkflowAgentDrawer({
               </div>
 
               {/* Actions */}
-              <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
                 <button
                   type="button"
                   onClick={handleApproveAndMaterialize}
                   disabled={isMaterializing}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-mono text-xs font-bold transition-all shadow-[0_0_20px_rgba(255,255,255,0.2)] disabled:opacity-50"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-none bg-white hover:bg-zinc-200 text-zinc-950 font-sans text-xs font-semibold transition-all shadow-[0_0_20px_rgba(255,255,255,0.2)] disabled:opacity-50"
                 >
                   {isMaterializing ? (
                     <>
@@ -693,7 +694,7 @@ export function WorkflowAgentDrawer({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full py-2 rounded-xl border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300 font-mono text-xs transition-all"
+                  className="w-full py-2 rounded-none border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300 font-sans text-xs transition-all"
                 >
                   Edit Canvas Directly
                 </button>
@@ -701,7 +702,7 @@ export function WorkflowAgentDrawer({
                 <button
                   type="button"
                   onClick={handleStartOver}
-                  className="w-full py-1 text-center font-mono text-[10px] text-zinc-600 hover:text-zinc-400 transition-colors uppercase tracking-wider"
+                  className="w-full py-1 text-center font-mono text-[10px] text-zinc-500 hover:text-zinc-300 transition-colors uppercase tracking-wider"
                 >
                   Start Over with New Prompt
                 </button>

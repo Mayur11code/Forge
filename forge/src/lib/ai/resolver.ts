@@ -68,7 +68,7 @@ export interface ResolvedGenerativeAiClient {
 export async function resolveOrganizationLanguageModel(
   options: ResolveModelOptions
 ): Promise<LanguageModel> {
-  const { orgId, modelId = "gemini-3.6-flash", overrideKeyring, prismaClient = db } = options;
+  const { orgId, modelId = process.env.GEMINI_MODEL || "gemini-1.5-flash", overrideKeyring, prismaClient = db } = options;
 
   if (!orgId || typeof orgId !== "string" || orgId.trim().length === 0) {
     throw new AiResolverError(
