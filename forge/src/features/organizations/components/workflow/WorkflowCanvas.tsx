@@ -53,6 +53,109 @@ const nodeTypes = {
   action: ActionNode,
 };
 
+function inferTriggerEvent(nodes: AppNode[], name?: string, desc?: string | null): { eventId: string; label: string } {
+  const combined = `${name || ''} ${desc || ''} ${JSON.stringify(nodes)}`.toLowerCase();
+  if (
+    combined.includes('user.joined') ||
+    combined.includes('user joined') ||
+    combined.includes('user onboarding') ||
+    combined.includes('invite accepted')
+  ) {
+    return { eventId: 'user.joined', label: 'On User Joined' };
+  }
+  if (
+    combined.includes('project.created') ||
+    combined.includes('project created') ||
+    combined.includes('new project')
+  ) {
+    return { eventId: 'project.created', label: 'On Project Created' };
+  }
+  if (
+    combined.includes('task.completed') ||
+    combined.includes('task completed') ||
+    combined.includes('task done')
+  ) {
+    return { eventId: 'task.completed', label: 'On Task Completed' };
+  }
+  if (
+    combined.includes('task.updated') ||
+    combined.includes('task updated') ||
+    combined.includes('task modified')
+  ) {
+    return { eventId: 'task.updated', label: 'On Task Updated' };
+  }
+  return { eventId: 'task.created', label: 'On Task Created' };
+}
+
+function ensureConnectedGraphWithTrigger(
+  incomingNodes: AppNode[],
+  incomingEdges: AppEdge[] = [],
+  name?: string,
+  desc?: string | null,
+): { nodes: AppNode[]; edges: AppEdge[] } {
+  if (!incomingNodes || incomingNodes.length === 0) {
+    return { nodes: [], edges: [] };
+  }
+
+  const existingTrigger = incomingNodes.find((n) => n.type === 'trigger');
+  if (existingTrigger) {
+    const incomingEdgeTargets = new Set(incomingEdges.map((e) => e.target));
+    const rootActionNodes = incomingNodes.filter(
+      (n) => n.type === 'action' && !incomingEdgeTargets.has(n.id)
+    );
+
+    if (rootActionNodes.length > 0) {
+      const extraEdges: AppEdge[] = rootActionNodes.map((rootNode) => ({
+        id: `e:${existingTrigger.id}->${rootNode.id}`,
+        source: existingTrigger.id,
+        target: rootNode.id,
+      }));
+      return { nodes: incomingNodes, edges: [...incomingEdges, ...extraEdges] };
+    }
+
+    return { nodes: incomingNodes, edges: incomingEdges };
+  }
+
+  // Synthesize Trigger node
+  const { eventId, label } = inferTriggerEvent(incomingNodes, name, desc);
+  const minX = Math.min(...incomingNodes.map((n) => n.position.x));
+  const xOffset = minX <= 300 ? 350 - minX : 0;
+
+  const shiftedActionNodes = xOffset > 0
+    ? incomingNodes.map((n) => ({
+        ...n,
+        position: { x: n.position.x + xOffset, y: n.position.y },
+      }))
+    : incomingNodes;
+
+  const triggerId = `trig_${Date.now()}`;
+  const triggerNode: AppNode = {
+    id: triggerId,
+    type: 'trigger',
+    position: { x: 50, y: shiftedActionNodes[0]?.position.y ?? 150 },
+    data: {
+      label,
+      eventId,
+    },
+  };
+
+  const incomingEdgeTargets = new Set(incomingEdges.map((e) => e.target));
+  const rootActionNodes = shiftedActionNodes.filter(
+    (n) => n.type === 'action' && !incomingEdgeTargets.has(n.id)
+  );
+
+  const triggerEdges: AppEdge[] = rootActionNodes.map((rootNode) => ({
+    id: `e:${triggerId}->${rootNode.id}`,
+    source: triggerId,
+    target: rootNode.id,
+  }));
+
+  return {
+    nodes: [triggerNode, ...shiftedActionNodes],
+    edges: [...triggerEdges, ...incomingEdges],
+  };
+}
+
 function CanvasArea({
   workflowId,
   initialName = 'Untitled workflow',
@@ -65,8 +168,12 @@ function CanvasArea({
 }: WorkflowCanvasProps) {
   const [currentWorkflowId, setCurrentWorkflowId] = useState<string | undefined>(workflowId);
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
-  const [nodes, setNodes, onNodesChange] = useNodesState<AppNode>(initialNodes || []);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges || []);
+  const initialGraph = useMemo(() => {
+    return ensureConnectedGraphWithTrigger(initialNodes || [], initialEdges || [], initialName, initialDescription);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [nodes, setNodes, onNodesChange] = useNodesState<AppNode>(initialGraph.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<AppEdge>(initialGraph.edges);
   const { screenToFlowPosition, getNodes, fitView } = useReactFlow();
 
   const [workflowName, setWorkflowName] = useState(initialName);
@@ -132,8 +239,9 @@ function CanvasArea({
       name: string,
       desc: string | null
     ) => {
-      setNodes(newNodes);
-      setEdges(newEdges);
+      const connected = ensureConnectedGraphWithTrigger(newNodes, newEdges, name, desc);
+      setNodes(connected.nodes);
+      setEdges(connected.edges);
       setWorkflowName(name);
       if (desc !== null) setWorkflowDescription(desc);
       setTimeout(() => {

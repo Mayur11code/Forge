@@ -14,6 +14,7 @@ export function CustomCursor() {
   const coordsTextRef = useRef<HTMLSpanElement | null>(null);
 
   const [isPointerDevice, setIsPointerDevice] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
 
   // High-performance physics state stored in refs (Zero React re-render overhead)
   const mousePos = useRef({ x: -100, y: -100 });
@@ -37,21 +38,27 @@ export function CustomCursor() {
     }
 
     setIsPointerDevice(true);
-    document.body.classList.add("custom-cursor-hide");
+    // Note: Do NOT add "custom-cursor-hide" immediately on mount!
+    // Keeping native cursor visible until the first verified mouse interaction
+    // ensures the pointer is never invisible when first loading the landing page.
 
     const pad = (n: number) => String(n).padStart(4, "0");
 
-    const handleMouseMove = (e: MouseEvent) => {
-      mousePos.current.x = e.clientX;
-      mousePos.current.y = e.clientY;
+    const activateCursor = (clientX: number, clientY: number) => {
+      mousePos.current.x = clientX;
+      mousePos.current.y = clientY;
 
-      // Reveal cursor on initial mouse movement
       if (!isVisibleRef.current) {
         isVisibleRef.current = true;
-        if (containerRef.current) {
-          containerRef.current.style.opacity = "1";
-        }
+        ringPos.current.x = clientX;
+        ringPos.current.y = clientY;
+        document.body.classList.add("custom-cursor-hide");
+        setIsVisible(true);
       }
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      activateCursor(e.clientX, e.clientY);
 
       // Update 0-latency precision center dot locked to exact cursor tip
       const dotScale = isHoveringRef.current ? 1.25 : 1.0;
@@ -96,7 +103,8 @@ export function CustomCursor() {
       }
     };
 
-    const handleMouseDown = () => {
+    const handleMouseDown = (e: MouseEvent) => {
+      activateCursor(e.clientX, e.clientY);
       isClickingRef.current = true;
       if (containerRef.current) {
         containerRef.current.dataset.clicking = "true";
@@ -120,15 +128,13 @@ export function CustomCursor() {
 
     const handleMouseLeave = () => {
       isVisibleRef.current = false;
-      if (containerRef.current) {
-        containerRef.current.style.opacity = "0";
-      }
+      document.body.classList.remove("custom-cursor-hide");
+      setIsVisible(false);
     };
 
-    const handleMouseEnter = () => {
-      isVisibleRef.current = true;
-      if (containerRef.current) {
-        containerRef.current.style.opacity = "1";
+    const handleMouseEnter = (e: MouseEvent) => {
+      if (e.clientX > 0 && e.clientY > 0) {
+        activateCursor(e.clientX, e.clientY);
       }
     };
 
@@ -216,7 +222,7 @@ export function CustomCursor() {
       data-hover="false"
       data-clicking="false"
       data-text="false"
-      style={{ opacity: 0, transition: "opacity 0.2s ease" }}
+      style={{ opacity: isVisible ? 1 : 0, transition: "opacity 0.2s ease" }}
       className="group pointer-events-none fixed inset-0 z-[99999] overflow-hidden select-none"
     >
       {/* 1. Precision Center Dot (0-latency hardware cursor alignment) */}

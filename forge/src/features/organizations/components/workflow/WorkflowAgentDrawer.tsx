@@ -231,12 +231,29 @@ export function WorkflowAgentDrawer({
     }
   }, [onPreviewToCanvas]);
 
-  // Restore active agent session from localStorage across page refreshes, scoped to workflowId
+  // Restore active agent session from localStorage across page refreshes, ONLY when workflowId exists
   useEffect(() => {
     if (typeof window === "undefined" || !orgSlug) return;
-    const scopeKey = workflowId || "new";
-    const storageKey = `forge_wf_agent_session_${orgSlug}_${scopeKey}`;
-    const promptKey = `forge_wf_agent_prompt_${orgSlug}_${scopeKey}`;
+
+    // Strict rule: DO NOT sync or restore session when opening a new workflow (/workflows/new).
+    // A new workflow MUST start completely clean.
+    if (!workflowId) {
+      localStorage.removeItem(`forge_wf_agent_session_${orgSlug}_new`);
+      localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}_new`);
+      localStorage.removeItem(`forge_wf_agent_session_${orgSlug}`);
+      localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}`);
+      setSessionId(null);
+      setView(null);
+      setPrompt("");
+      setError(null);
+      setClarificationAnswers({});
+      setCriticalityDecisions({});
+      return;
+    }
+
+    // Only sync if workflowId actually exists
+    const storageKey = `forge_wf_agent_session_${orgSlug}_${workflowId}`;
+    const promptKey = `forge_wf_agent_prompt_${orgSlug}_${workflowId}`;
     const savedSession = localStorage.getItem(storageKey);
     const savedPrompt = localStorage.getItem(promptKey);
 
@@ -428,15 +445,14 @@ export function WorkflowAgentDrawer({
 
       setSessionId(body.sessionId);
       if (typeof window !== "undefined") {
-        const targetKey = activeWfId || "new";
-        localStorage.setItem(`forge_wf_agent_session_${orgSlug}_${targetKey}`, body.sessionId);
-        localStorage.setItem(`forge_wf_agent_prompt_${orgSlug}_${targetKey}`, trimmed);
         if (activeWfId) {
-          localStorage.removeItem(`forge_wf_agent_session_${orgSlug}_new`);
-          localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}_new`);
-          localStorage.removeItem(`forge_wf_agent_session_${orgSlug}`);
-          localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}`);
+          localStorage.setItem(`forge_wf_agent_session_${orgSlug}_${activeWfId}`, body.sessionId);
+          localStorage.setItem(`forge_wf_agent_prompt_${orgSlug}_${activeWfId}`, trimmed);
         }
+        localStorage.removeItem(`forge_wf_agent_session_${orgSlug}_new`);
+        localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}_new`);
+        localStorage.removeItem(`forge_wf_agent_session_${orgSlug}`);
+        localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}`);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to start agent.");
@@ -971,7 +987,7 @@ export function WorkflowAgentDrawer({
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-emerald-400" />
+                  <CheckCircle2 size={14} className="text-orange-400" />
                   <span className="text-xs font-mono font-bold text-zinc-100">
                     Proposal Ready
                   </span>
