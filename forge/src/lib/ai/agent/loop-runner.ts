@@ -188,6 +188,7 @@ export async function runAgentLoop(
         system: systemPrompt,
         messages,
         tools: agentTools,
+        abortSignal: AbortSignal.timeout(35_000),
       });
       break;
     } catch (modelErr) {

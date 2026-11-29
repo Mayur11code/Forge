@@ -26,7 +26,8 @@ import type { CriticalityDecisions } from "@/lib/workflow-types/workflow-critica
 import { getToolExecutionsForSession } from "@/lib/ai/agent/services/tool-execution-service";
 import { describeToolProposal } from "@/lib/ai/agent/tools/registry";
 import { toPublicError } from "@/lib/security/public-error";
-import { AgentToolExecutionStatus, AgentProposalState } from "@prisma/client";
+import { AgentToolExecutionStatus, AgentProposalState, AgentSessionStatus } from "@prisma/client";
+import { db } from "@/lib/prisma/db";
 
 type RouteContext = {
   params: Promise<{ sessionId: string }>;
@@ -199,6 +200,55 @@ export async function GET(
             settledProposalExecution.id,
           )
         : null;
+
+    // Active self-healing and timeout failure management for stuck sessions
+    if (
+      session.status === AgentSessionStatus.RUNNING &&
+      !clarification &&
+      !pendingProposalExecution &&
+      process.env.NODE_ENV !== "test"
+    ) {
+      const now = Date.now();
+      const updatedTime = new Date(session.updatedAt).getTime();
+      const ageMs = now - updatedTime;
+
+      if (ageMs > 90_000) {
+        const timeoutMsg = "Workflow synthesis timed out after 90 seconds. Please click Retry to restart.";
+        try {
+          if (typeof db?.agentSession?.update === "function") {
+            await db.agentSession.update({
+              where: { id: session.id },
+              data: {
+                status: AgentSessionStatus.FAILED,
+                terminalReason: "TIMEOUT",
+                errorMessage: timeoutMsg,
+              },
+            });
+          }
+          session.status = AgentSessionStatus.FAILED;
+          session.terminalReason = "TIMEOUT";
+          session.errorMessage = timeoutMsg;
+        } catch (updateErr) {
+          console.warn("[SESSION READ] Stalled session timeout update error:", updateErr);
+        }
+      } else if (ageMs > 6_000) {
+        // Proactive self-healing: wake up any stuck outbox loop request
+        import("@/lib/ai/agent/outbox").then(({ dispatchOutboxBatch }) => {
+          dispatchOutboxBatch(5).catch(() => {});
+        });
+        import("@/app/api/worker/agent-loop/al").then(({ handleAgentLoop }) => {
+          handleAgentLoop({
+            event: {
+              data: {
+                orgId: session.orgId,
+                sessionId: session.id,
+                expectedStep: session.currentStep,
+              },
+            },
+          }).catch(() => {});
+        });
+      }
+    }
 
     return Response.json(
       {

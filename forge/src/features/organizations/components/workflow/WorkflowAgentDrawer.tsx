@@ -164,6 +164,19 @@ export function WorkflowAgentDrawer({
   const [activeExecutionTool, setActiveExecutionTool] = useState<string | null>(null);
   const [isPusherConnected, setIsPusherConnected] = useState<boolean>(false);
   const [isMinimized, setIsMinimized] = useState(false);
+  const [runningElapsedSec, setRunningElapsedSec] = useState<number>(0);
+
+  // Track execution time to warn and allow user abort if an upstream call stalls
+  useEffect(() => {
+    if (!sessionId || view?.status !== "RUNNING" || view.clarification || view.pendingProposal) {
+      setRunningElapsedSec(0);
+      return;
+    }
+    const interval = setInterval(() => {
+      setRunningElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [sessionId, view?.status, view?.clarification, view?.pendingProposal]);
 
   // Quick prompt starter chips
   const promptPresets = [
@@ -661,11 +674,11 @@ export function WorkflowAgentDrawer({
             <div className="space-y-3">
               {/* Active Canvas Context Banner */}
               {currentNodes && currentNodes.length > 0 && (
-                <div className="p-2.5 rounded-none border border-emerald-500/25 bg-emerald-500/[0.05] text-xs font-mono text-zinc-300 space-y-1">
+                <div className="p-2.5 rounded-none border border-orange-500/25 bg-orange-500/[0.05] text-xs font-mono text-zinc-300 space-y-1">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      <span className="text-emerald-400 font-semibold text-[11px] tracking-wide">
+                      <span className="w-1.5 h-1.5 rounded-full bg-orange-400 animate-pulse" />
+                      <span className="text-orange-400 font-semibold text-[11px] tracking-wide">
                         Canvas Context Active
                       </span>
                     </div>
@@ -734,10 +747,10 @@ export function WorkflowAgentDrawer({
 
           {/* 2. Live Agent Reasoning Stage */}
           {sessionId && view?.status === "RUNNING" && !view.clarification && !view.pendingProposal && (
-            <div className="p-4 rounded-none border border-white/[0.08] bg-white/[0.02] space-y-3">
+            <div className="p-4 rounded-none border border-orange-500/20 bg-orange-500/[0.02] space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="w-2 h-2 rounded-full bg-orange-400 animate-ping" />
                   <span className="text-xs font-mono font-semibold text-zinc-100">
                     {liveStatusMessage}
                   </span>
@@ -745,7 +758,7 @@ export function WorkflowAgentDrawer({
                 <div className="flex items-center gap-1.5 text-[9px] font-mono text-zinc-500">
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      isPusherConnected ? "bg-emerald-400" : "bg-amber-400"
+                      isPusherConnected ? "bg-orange-400" : "bg-amber-400"
                     }`}
                   />
                   <span>{isPusherConnected ? "LIVE PUSHER" : "DURABLE SYNC"}</span>
@@ -754,14 +767,53 @@ export function WorkflowAgentDrawer({
 
               <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400 bg-white/[0.02] p-2 border border-white/[0.04]">
                 <span>Pipeline Step: #{view?.currentStep ?? 1}</span>
-                {activeExecutionTool && (
+                {activeExecutionTool ? (
                   <span className="text-zinc-300">Tool: {activeExecutionTool}</span>
+                ) : (
+                  <span>Elapsed: {runningElapsedSec}s</span>
                 )}
               </div>
 
-              <p className="text-xs font-sans text-zinc-400 leading-relaxed font-light">
-                Autonomous agent loop executing live with tenant-isolated security.
-              </p>
+              {runningElapsedSec > 25 && (
+                <div className="p-2.5 rounded-none border border-amber-500/30 bg-amber-500/[0.05] text-[11px] font-sans text-amber-200 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-mono text-[10px] text-amber-400">
+                    <AlertCircle size={12} />
+                    <span>Taking longer than expected ({runningElapsedSec}s)</span>
+                  </div>
+                  <p className="text-zinc-400 leading-normal">
+                    Upstream AI demand is elevated or self-healing is re-driving. You can wait or cancel to adjust your prompt.
+                  </p>
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleEditPrompt}
+                      className="px-2 py-1 bg-white/[0.08] hover:bg-white/[0.15] text-zinc-200 text-[10px] font-mono transition-colors"
+                    >
+                      Abort & Edit Prompt
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleStartOver}
+                      className="px-2 py-1 text-zinc-500 hover:text-zinc-300 text-[10px] font-mono transition-colors"
+                    >
+                      Cancel Run
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between pt-1">
+                <p className="text-[11px] font-sans text-zinc-400 leading-relaxed font-light">
+                  Autonomous agent loop executing live with tenant-isolated security.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleEditPrompt}
+                  className="shrink-0 text-[10px] font-mono text-zinc-500 hover:text-zinc-300 transition-colors uppercase tracking-wider ml-2"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           )}
 
