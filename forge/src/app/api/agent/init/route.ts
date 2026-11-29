@@ -74,6 +74,28 @@ export async function POST(req: Request) {
       },
     });
 
+    // 1. Dispatch outbox events to QStash topic ("events")
+    import("@/lib/ai/agent/outbox").then(({ dispatchOutboxBatch }) => {
+      dispatchOutboxBatch(10).catch((err) => {
+        console.warn("[AGENT INIT] Outbox dispatch warning:", err);
+      });
+    });
+
+    // 2. Immediate in-process trigger so the user gets real-time execution without waiting for queue latency
+    import("@/app/api/worker/agent-loop/al").then(({ handleAgentLoop }) => {
+      handleAgentLoop({
+        event: {
+          data: {
+            orgId: orgAccess.organization.id,
+            sessionId: session.id,
+            expectedStep: 0,
+          },
+        },
+      }).catch((err) => {
+        console.warn("[AGENT INIT] In-process agent loop trigger error:", err);
+      });
+    });
+
     return Response.json(
       {
         sessionId: session.id,

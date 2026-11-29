@@ -136,7 +136,7 @@ export async function createOrganizationAction(
           slug = `${slug}-${randomSuffix}`;
         }
 
-        // 2. Create Organization record with idempotencyKey
+        // 2. Create Organization record with idempotencyKey (planId and subscriptionStatus default automatically in schema)
         const org = await tx.organization.create({
           data: {
             name,

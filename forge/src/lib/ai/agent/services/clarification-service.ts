@@ -80,6 +80,7 @@ export type ClarificationResumeResult =
       ok: true;
       sessionId: string;
       step: number;
+      orgId?: string;
       /** True when an identical submission was already accepted. */
       idempotent?: boolean;
     }
@@ -376,6 +377,7 @@ export async function submitClarificationAnswer({
             ok: true,
             sessionId,
             step: session.currentStep,
+            orgId: session.orgId,
             idempotent: true,
           };
         }
@@ -509,7 +511,7 @@ export async function submitClarificationAnswer({
         };
       }
 
-      return { ok: true, sessionId, step: session.currentStep };
+      return { ok: true, sessionId, step: session.currentStep, orgId: session.orgId };
     },
   );
 
