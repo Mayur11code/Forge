@@ -68,13 +68,15 @@ export function DagExecution3DView({
 
     // 1. Scene, Camera, WebGL Renderer
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x07070a, 0.075);
+    // Atmospheric fog: reduced density so zoomed-out view and outer conduits stay crisp
+    scene.fog = new THREE.FogExp2(0x06070a, 0.045);
 
     const width = container.clientWidth || 800;
     const height = container.clientHeight || 480;
 
-    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
-    camera.position.set(0, 0.7, 7.6);
+    // Zoomed out camera: fov 40, z = 9.4, y = 0.85 for generous framing of all 5 DAG nodes
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+    camera.position.set(0, 0.85, 9.4);
     camera.lookAt(0, 0, 0);
 
     const renderer = new THREE.WebGLRenderer({
@@ -85,33 +87,134 @@ export function DagExecution3DView({
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.35;
     container.appendChild(renderer.domElement);
 
     // 2. High-Fidelity Lighting Environment
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
     scene.add(ambientLight);
 
-    const dirLight1 = new THREE.DirectionalLight(0xe0f2fe, 1.4);
+    const dirLight1 = new THREE.DirectionalLight(0xe0f2fe, 1.5);
     dirLight1.position.set(5, 8, 5);
     scene.add(dirLight1);
 
-    const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 1.2);
-    dirLight2.position.set(-6, -3, 3);
+    const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 1.3);
+    dirLight2.position.set(-6, -2, 4);
     scene.add(dirLight2);
 
-    const dirLight3 = new THREE.DirectionalLight(0x818cf8, 0.8);
-    dirLight3.position.set(6, -4, -3);
+    const dirLight3 = new THREE.DirectionalLight(0x818cf8, 1.0);
+    dirLight3.position.set(6, -3, -3);
     scene.add(dirLight3);
 
+    // Rim lighting from the back to give metallic beveled edges high-contrast edge definition
+    const rimLight = new THREE.DirectionalLight(0x3b82f6, 1.4);
+    rimLight.position.set(0, 4, -7);
+    scene.add(rimLight);
+
     // Dynamic point light that follows the active step
-    const activePointLight = new THREE.PointLight(0x38bdf8, 2.5, 6.5);
+    const activePointLight = new THREE.PointLight(0x38bdf8, 2.8, 7.5);
     scene.add(activePointLight);
 
-    // 3. Grid Platform Floor with subtle depth
-    const gridHelper = new THREE.GridHelper(16, 28, 0x3f3f46, 0x18181b);
+    // 3. Technical Blueprint Platform Floor & Holographic Telemetry Rings
+    const gridHelper = new THREE.GridHelper(22, 36, 0x38bdf8, 0x1e293b);
+    (gridHelper.material as THREE.Material).transparent = true;
+    (gridHelper.material as THREE.Material).opacity = 0.4;
     gridHelper.position.y = -1.9;
     scene.add(gridHelper);
+
+    // Concentric holographic radar rings on the floor
+    const radarRingGroup = new THREE.Group();
+    radarRingGroup.position.y = -1.89;
+    radarRingGroup.rotation.x = -Math.PI / 2;
+
+    const radarGeom1 = new THREE.RingGeometry(2.4, 2.43, 64);
+    const radarGeom2 = new THREE.RingGeometry(4.8, 4.83, 64);
+    const radarGeom3 = new THREE.RingGeometry(7.2, 7.23, 64);
+    const radarMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.16,
+      side: THREE.DoubleSide,
+    });
+    const radarMesh1 = new THREE.Mesh(radarGeom1, radarMat);
+    const radarMesh2 = new THREE.Mesh(radarGeom2, radarMat);
+    const radarMesh3 = new THREE.Mesh(radarGeom3, radarMat);
+    radarRingGroup.add(radarMesh1, radarMesh2, radarMesh3);
+    scene.add(radarRingGroup);
+
+    // Holographic floor docking pads beneath each node to anchor models in 3D space
+    const floorDockingPads: {
+      outerRing: THREE.Mesh;
+      innerRing: THREE.Mesh;
+      beam: THREE.Mesh;
+      outerMat: THREE.MeshBasicMaterial;
+      innerMat: THREE.MeshBasicMaterial;
+      beamMat: THREE.MeshBasicMaterial;
+    }[] = [];
+
+    const dockOuterGeom = new THREE.RingGeometry(0.52, 0.55, 32);
+    dockOuterGeom.rotateX(-Math.PI / 2);
+    const dockInnerGeom = new THREE.RingGeometry(0.24, 0.26, 32);
+    dockInnerGeom.rotateX(-Math.PI / 2);
+
+    nodePositions.forEach((pos) => {
+      const padGroup = new THREE.Group();
+      padGroup.position.set(pos[0], -1.88, pos[2]);
+
+      const outerMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.35,
+        side: THREE.DoubleSide,
+      });
+      const outerRing = new THREE.Mesh(dockOuterGeom, outerMat);
+      padGroup.add(outerRing);
+
+      const innerMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.25,
+        side: THREE.DoubleSide,
+      });
+      const innerRing = new THREE.Mesh(dockInnerGeom, innerMat);
+      padGroup.add(innerRing);
+
+      // Vertical grounding beam connecting node to floor
+      const beamHeight = pos[1] - -1.88;
+      const beamGeom = new THREE.CylinderGeometry(0.012, 0.012, beamHeight, 8);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.12,
+      });
+      const beam = new THREE.Mesh(beamGeom, beamMat);
+      beam.position.set(0, beamHeight / 2, 0);
+      padGroup.add(beam);
+
+      scene.add(padGroup);
+      floorDockingPads.push({ outerRing, innerRing, beam, outerMat, innerMat, beamMat });
+    });
+
+    // Floating Ambient Cyber Dust / Data Particles
+    const particleCount = 260;
+    const particlePositions = new Float32Array(particleCount * 3);
+    for (let p = 0; p < particleCount; p++) {
+      particlePositions[p * 3] = (Math.random() - 0.5) * 18;
+      particlePositions[p * 3 + 1] = (Math.random() - 0.5) * 8;
+      particlePositions[p * 3 + 2] = (Math.random() - 0.5) * 8 - 1;
+    }
+    const particleGeom = new THREE.BufferGeometry();
+    particleGeom.setAttribute("position", new THREE.BufferAttribute(particlePositions, 3));
+    const particleMat = new THREE.PointsMaterial({
+      size: 0.045,
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const particleField = new THREE.Points(particleGeom, particleMat);
+    scene.add(particleField);
 
     // 4. Construct Modular Hexagonal Cyber Capsule Hardware Models
     const nodeMeshes: {
@@ -288,9 +391,18 @@ export function DagExecution3DView({
       raycastTargets.push(bodyMesh, faceMesh);
     });
 
-    // 5. Construct 3D Curved Tubular Pipelines Connected at Magnetic Ports
+    // 5. Construct High-Visibility 3D Curved Conduits Connected at Magnetic Ports
     const pipelineCurves: THREE.CatmullRomCurve3[] = [];
     const pipelineTubes: THREE.Mesh[] = [];
+    const pipelineCores: THREE.Mesh[] = [];
+    const collarMeshes: THREE.Mesh[] = [];
+    const collarGeom = new THREE.TorusGeometry(0.052, 0.012, 8, 20);
+    const collarMat = new THREE.MeshStandardMaterial({
+      color: 0x52525b,
+      metalness: 0.9,
+      roughness: 0.25,
+      emissive: 0x18181b,
+    });
 
     for (let i = 0; i < nodePositions.length - 1; i++) {
       // Connect right terminal of node i to left terminal of node i+1
@@ -313,34 +425,76 @@ export function DagExecution3DView({
       const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
       pipelineCurves.push(curve);
 
-      const tubeGeom = new THREE.TubeGeometry(curve, 32, 0.030, 8, false);
+      // Outer conduit tube: enlarged radius (0.038) and vivid cybernetic emissive base
+      const tubeGeom = new THREE.TubeGeometry(curve, 36, 0.038, 10, false);
       const tubeMat = new THREE.MeshStandardMaterial({
-        color: 0x27272a,
-        emissive: 0x18181b,
-        emissiveIntensity: 0.4,
-        roughness: 0.3,
-        metalness: 0.8,
+        color: 0x384152,
+        emissive: 0x1e3a8a,
+        emissiveIntensity: 0.7,
+        roughness: 0.25,
+        metalness: 0.85,
         transparent: true,
-        opacity: 0.7,
+        opacity: 0.9,
       });
       const tubeMesh = new THREE.Mesh(tubeGeom, tubeMat);
       scene.add(tubeMesh);
       pipelineTubes.push(tubeMesh);
+
+      // Inner glowing plasma core tube: neon cyber energy filament
+      const coreTubeGeom = new THREE.TubeGeometry(curve, 36, 0.016, 8, false);
+      const coreTubeMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.75,
+      });
+      const coreTubeMesh = new THREE.Mesh(coreTubeGeom, coreTubeMat);
+      scene.add(coreTubeMesh);
+      pipelineCores.push(coreTubeMesh);
+
+      // Mechanical coupling collars at 1/3 and 2/3 along the curve
+      [0.33, 0.67].forEach((tVal) => {
+        const collar = new THREE.Mesh(collarGeom, collarMat);
+        const pt = curve.getPointAt(tVal);
+        const tangent = curve.getTangentAt(tVal);
+        collar.position.copy(pt);
+        collar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent);
+        scene.add(collar);
+        collarMeshes.push(collar);
+      });
     }
 
-    // 6. Traveling Energy Packets (Forward Data Pulse & Reverse Compensation Pulse)
+    // 6. Traveling Energy Packets with luminous halo (Forward Data Pulse & Reverse Compensation Pulse)
     const pulseGeom = new THREE.SphereGeometry(0.08, 16, 16);
+    const haloGeom = new THREE.SphereGeometry(0.15, 16, 16);
 
-    const pulseMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    const energyPulse = new THREE.Mesh(pulseGeom, pulseMat);
-    energyPulse.visible = false;
-    scene.add(energyPulse);
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.7,
+      blending: THREE.AdditiveBlending,
+    });
+    const energyPulseGroup = new THREE.Group();
+    const energyPulseCore = new THREE.Mesh(pulseGeom, pulseMat);
+    const energyPulseHalo = new THREE.Mesh(haloGeom, haloMat);
+    energyPulseGroup.add(energyPulseCore, energyPulseHalo);
+    energyPulseGroup.visible = false;
+    scene.add(energyPulseGroup);
 
     // Reverse compensation energy packet (Amber/Crimson with Glow)
-    const reversePulseMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
-    const reverseEnergyPulse = new THREE.Mesh(pulseGeom, reversePulseMat);
-    reverseEnergyPulse.visible = false;
-    scene.add(reverseEnergyPulse);
+    const reversePulseMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
+    const reverseHaloMat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending,
+    });
+    const reverseEnergyGroup = new THREE.Group();
+    const reversePulseCore = new THREE.Mesh(pulseGeom, reversePulseMat);
+    const reversePulseHalo = new THREE.Mesh(haloGeom, reverseHaloMat);
+    reverseEnergyGroup.add(reversePulseCore, reversePulseHalo);
+    reverseEnergyGroup.visible = false;
+    scene.add(reverseEnergyGroup);
 
     // 7. Interactive Parallax & Orbit Controls
     let mouseX = 0;
@@ -435,10 +589,63 @@ export function DagExecution3DView({
       scene.rotation.y = targetRotY;
       scene.rotation.x = targetRotX;
 
-      // Update Node 3D States, Chassis Colors, and Core Lights
+      // Environmental Background Subtle Drift
+      particleField.rotation.y = elapsedTime * 0.02;
+      radarRingGroup.rotation.z = elapsedTime * 0.03;
+
+      // Update Holographic Floor Docking Pads per node status
       nodeMeshes.forEach((mesh, idx) => {
         const nodeState = current.nodes[idx];
         const isSelected = current.selectedNodeId === nodeState.id;
+        const pad = floorDockingPads[idx];
+
+        if (pad) {
+          if (nodeState.status === "running") {
+            const padPulse = (Math.sin(elapsedTime * 8) + 1) * 0.5;
+            pad.outerMat.color.setHex(0x38bdf8);
+            pad.outerMat.opacity = 0.5 + padPulse * 0.4;
+            pad.innerMat.color.setHex(0x38bdf8);
+            pad.innerMat.opacity = 0.4 + padPulse * 0.4;
+            pad.beamMat.color.setHex(0x38bdf8);
+            pad.beamMat.opacity = 0.25 + padPulse * 0.2;
+          } else if (nodeState.status === "success") {
+            pad.outerMat.color.setHex(0x10b981);
+            pad.outerMat.opacity = 0.55;
+            pad.innerMat.color.setHex(0x10b981);
+            pad.innerMat.opacity = 0.4;
+            pad.beamMat.color.setHex(0x10b981);
+            pad.beamMat.opacity = 0.18;
+          } else if (nodeState.status === "error") {
+            pad.outerMat.color.setHex(0xef4444);
+            pad.outerMat.opacity = 0.85;
+            pad.innerMat.color.setHex(0xef4444);
+            pad.innerMat.opacity = 0.7;
+            pad.beamMat.color.setHex(0xef4444);
+            pad.beamMat.opacity = 0.35;
+          } else if (nodeState.status === "compensating") {
+            const padPulse = (Math.cos(elapsedTime * 7) + 1) * 0.5;
+            pad.outerMat.color.setHex(0xf59e0b);
+            pad.outerMat.opacity = 0.6 + padPulse * 0.35;
+            pad.innerMat.color.setHex(0xf59e0b);
+            pad.innerMat.opacity = 0.5 + padPulse * 0.3;
+            pad.beamMat.color.setHex(0xf59e0b);
+            pad.beamMat.opacity = 0.25 + padPulse * 0.15;
+          } else if (nodeState.status === "compensated") {
+            pad.outerMat.color.setHex(0xd97706);
+            pad.outerMat.opacity = 0.3;
+            pad.innerMat.color.setHex(0xd97706);
+            pad.innerMat.opacity = 0.2;
+            pad.beamMat.color.setHex(0xd97706);
+            pad.beamMat.opacity = 0.1;
+          } else {
+            pad.outerMat.color.setHex(0x38bdf8);
+            pad.outerMat.opacity = 0.2;
+            pad.innerMat.color.setHex(0x38bdf8);
+            pad.innerMat.opacity = 0.12;
+            pad.beamMat.color.setHex(0x38bdf8);
+            pad.beamMat.opacity = 0.05;
+          }
+        }
 
         // Base floating bob
         mesh.group.position.y =
@@ -631,25 +838,39 @@ export function DagExecution3DView({
         }
       });
 
-      // Pipeline Illumination & Energy Pulse Animation
+      // Pipeline Illumination & Energy Pulse Animation (High-Visibility Cybernetic Conduits)
       pipelineTubes.forEach((tube, idx) => {
         const tubeMat = tube.material as THREE.MeshStandardMaterial;
+        const coreMesh = pipelineCores[idx];
+        const coreMat = coreMesh ? (coreMesh.material as THREE.MeshBasicMaterial) : null;
 
         if (current.isSimulating && current.simMode === "success" && current.activeStepIndex === idx) {
-          // Active Forward Pipeline Segment (Cyan)
+          // Active Forward Pipeline Segment (Luminous Electric Cyan)
           tubeMat.emissive.setHex(0x0284c7);
-          tubeMat.emissiveIntensity = 1.0;
-          tubeMat.opacity = 0.95;
+          tubeMat.emissiveIntensity = 1.8;
+          tubeMat.opacity = 0.98;
+          if (coreMat) {
+            coreMat.color.setHex(0xffffff);
+            coreMat.opacity = 1.0;
+          }
         } else if (current.isSimulating && current.simMode === "rollback" && current.activeStepIndex === idx) {
-          // Active Reverse Saga Pipeline Segment (Amber/Crimson)
-          tubeMat.emissive.setHex(0xd97706);
-          tubeMat.emissiveIntensity = 1.4;
-          tubeMat.opacity = 0.95;
+          // Active Reverse Saga Pipeline Segment (Warning Amber / Crimson)
+          tubeMat.emissive.setHex(0xf59e0b);
+          tubeMat.emissiveIntensity = 2.2;
+          tubeMat.opacity = 0.98;
+          if (coreMat) {
+            coreMat.color.setHex(0xfef08a);
+            coreMat.opacity = 1.0;
+          }
         } else {
-          // Baseline Inactive Conduit
-          tubeMat.emissive.setHex(0x18181b);
-          tubeMat.emissiveIntensity = 0.3;
-          tubeMat.opacity = 0.65;
+          // Baseline Inactive Conduit - Vividly illuminated so topology and DAG links are crystal clear
+          tubeMat.emissive.setHex(0x1e3a8a);
+          tubeMat.emissiveIntensity = 0.7;
+          tubeMat.opacity = 0.88;
+          if (coreMat) {
+            coreMat.color.setHex(0x38bdf8);
+            coreMat.opacity = 0.7;
+          }
         }
       });
 
@@ -658,27 +879,27 @@ export function DagExecution3DView({
         const segIdx = Math.min(current.activeStepIndex, pipelineCurves.length - 1);
         const curve = pipelineCurves[segIdx];
         if (curve) {
-          energyPulse.visible = true;
-          reverseEnergyPulse.visible = false;
+          energyPulseGroup.visible = true;
+          reverseEnergyGroup.visible = false;
           const t = (elapsedTime * 2.8) % 1;
           const pos = curve.getPointAt(t);
-          energyPulse.position.copy(pos);
+          energyPulseGroup.position.copy(pos);
         }
       } else if (current.isSimulating && current.simMode === "rollback" && current.activeStepIndex >= 0) {
         // Reverse Energy Pulse (travels backwards from t = 1 down to t = 0)
         const segIdx = Math.min(current.activeStepIndex, pipelineCurves.length - 1);
         const curve = pipelineCurves[segIdx];
         if (curve) {
-          reverseEnergyPulse.visible = true;
-          energyPulse.visible = false;
+          reverseEnergyGroup.visible = true;
+          energyPulseGroup.visible = false;
           // Reverse parameterization along spline curve
           const t = 1 - ((elapsedTime * 2.6) % 1);
           const pos = curve.getPointAt(t);
-          reverseEnergyPulse.position.copy(pos);
+          reverseEnergyGroup.position.copy(pos);
         }
       } else {
-        energyPulse.visible = false;
-        reverseEnergyPulse.visible = false;
+        energyPulseGroup.visible = false;
+        reverseEnergyGroup.visible = false;
       }
 
       renderer.render(scene, camera);
@@ -707,6 +928,24 @@ export function DagExecution3DView({
       finGeom.dispose();
       beaconGeom.dispose();
       pulseGeom.dispose();
+      haloGeom.dispose();
+      radarGeom1.dispose();
+      radarGeom2.dispose();
+      radarGeom3.dispose();
+      radarMat.dispose();
+      dockOuterGeom.dispose();
+      dockInnerGeom.dispose();
+      particleGeom.dispose();
+      particleMat.dispose();
+      collarGeom.dispose();
+      collarMat.dispose();
+
+      floorDockingPads.forEach((pad) => {
+        pad.outerMat.dispose();
+        pad.innerMat.dispose();
+        pad.beamMat.dispose();
+        pad.beam.geometry.dispose();
+      });
 
       nodeMeshes.forEach((m) => {
         (m.body.material as THREE.Material).dispose();
@@ -723,8 +962,19 @@ export function DagExecution3DView({
         (t.material as THREE.Material).dispose();
       });
 
+      pipelineCores.forEach((c) => {
+        c.geometry.dispose();
+        (c.material as THREE.Material).dispose();
+      });
+
+      collarMeshes.forEach((col) => {
+        scene.remove(col);
+      });
+
       pulseMat.dispose();
+      haloMat.dispose();
       reversePulseMat.dispose();
+      reverseHaloMat.dispose();
       renderer.dispose();
 
       if (container.contains(renderer.domElement)) {
@@ -734,7 +984,12 @@ export function DagExecution3DView({
   }, []);
 
   return (
-    <div className="relative w-full h-[480px] bg-[#07070a]/95 border border-white/[0.08] overflow-hidden select-none">
+    <div className="relative w-full h-[480px] bg-[#06070a] bg-[radial-gradient(ellipse_75%_55%_at_50%_35%,rgba(30,58,138,0.22),rgba(6,7,10,0.98))] border border-white/[0.08] overflow-hidden select-none">
+      {/* Precision CAD Viewport Corner Crosshairs */}
+      <div className="absolute top-2 left-2.5 pointer-events-none text-zinc-600/70 font-mono text-[9px] z-10 select-none">┌ [SYS:DAG_VIEWPORT]</div>
+      <div className="absolute top-2 right-2.5 pointer-events-none text-zinc-600/70 font-mono text-[9px] z-10 select-none">[CALIBRATED: 60FPS] ┐</div>
+      <div className="absolute bottom-16 left-2.5 pointer-events-none text-zinc-600/70 font-mono text-[9px] z-10 select-none">└ [SPATIAL_COORDS: XYZ]</div>
+      <div className="absolute bottom-16 right-2.5 pointer-events-none text-zinc-600/70 font-mono text-[9px] z-10 select-none">[NODES: 5] ┘</div>
       {/* Three.js Canvas Container */}
       <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
 
