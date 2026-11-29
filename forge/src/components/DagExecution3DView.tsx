@@ -131,23 +131,23 @@ export function DagExecution3DView({
 
     const raycastTargets: THREE.Object3D[] = [];
 
-    // Shared Futuristic Geometries (Hexagonal Aerospace Capsule Blades)
-    const hexChassisGeom = new THREE.CylinderGeometry(0.74, 0.74, 0.38, 6);
+    // Shared Futuristic Geometries (Hexagonal Aerospace Capsule Blades) - Scaled to compact, sleek proportions
+    const hexChassisGeom = new THREE.CylinderGeometry(0.50, 0.50, 0.26, 6);
     hexChassisGeom.rotateX(Math.PI / 2);
     hexChassisGeom.rotateZ(Math.PI / 6);
     const hexEdges = new THREE.EdgesGeometry(hexChassisGeom);
 
-    const facePlateGeom = new THREE.CylinderGeometry(0.62, 0.62, 0.04, 6);
+    const facePlateGeom = new THREE.CylinderGeometry(0.42, 0.42, 0.03, 6);
     facePlateGeom.rotateX(Math.PI / 2);
     facePlateGeom.rotateZ(Math.PI / 6);
 
-    const coreGeom = new THREE.OctahedronGeometry(0.22, 0);
-    const ring1Geom = new THREE.TorusGeometry(0.66, 0.015, 12, 48);
-    const ring2Geom = new THREE.TorusGeometry(0.54, 0.012, 12, 48);
-    const portGeom = new THREE.CylinderGeometry(0.12, 0.14, 0.24, 16);
-    const portRingGeom = new THREE.TorusGeometry(0.14, 0.02, 12, 24);
-    const finGeom = new THREE.BoxGeometry(0.025, 0.11, 0.28);
-    const beaconGeom = new THREE.BoxGeometry(0.68, 0.035, 0.04);
+    const coreGeom = new THREE.OctahedronGeometry(0.15, 0);
+    const ring1Geom = new THREE.TorusGeometry(0.45, 0.012, 12, 48);
+    const ring2Geom = new THREE.TorusGeometry(0.36, 0.010, 12, 48);
+    const portGeom = new THREE.CylinderGeometry(0.08, 0.095, 0.16, 16);
+    const portRingGeom = new THREE.TorusGeometry(0.095, 0.014, 12, 24);
+    const finGeom = new THREE.BoxGeometry(0.02, 0.08, 0.20);
+    const beaconGeom = new THREE.BoxGeometry(0.46, 0.024, 0.025);
 
     nodes.forEach((node, i) => {
       const pos = nodePositions[i];
@@ -180,7 +180,7 @@ export function DagExecution3DView({
         metalness: 0.9,
       });
       const faceMesh = new THREE.Mesh(facePlateGeom, faceMat);
-      faceMesh.position.z = 0.18;
+      faceMesh.position.z = 0.13;
       nodeGroup.add(faceMesh);
 
       // D. Magnetic Coupling Port Terminals (Left Inlet / Right Outlet)
@@ -192,7 +192,7 @@ export function DagExecution3DView({
 
       const inPortMesh = new THREE.Mesh(portGeom, portMat);
       inPortMesh.rotation.z = Math.PI / 2;
-      inPortMesh.position.set(-0.76, 0, 0);
+      inPortMesh.position.set(-0.52, 0, 0);
       nodeGroup.add(inPortMesh);
 
       const inPortRingMat = new THREE.MeshBasicMaterial({
@@ -200,12 +200,12 @@ export function DagExecution3DView({
       });
       const inPortRing = new THREE.Mesh(portRingGeom, inPortRingMat);
       inPortRing.rotation.y = Math.PI / 2;
-      inPortRing.position.set(-0.86, 0, 0);
+      inPortRing.position.set(-0.59, 0, 0);
       nodeGroup.add(inPortRing);
 
       const outPortMesh = new THREE.Mesh(portGeom, portMat);
       outPortMesh.rotation.z = Math.PI / 2;
-      outPortMesh.position.set(0.76, 0, 0);
+      outPortMesh.position.set(0.52, 0, 0);
       nodeGroup.add(outPortMesh);
 
       const outPortRingMat = new THREE.MeshBasicMaterial({
@@ -213,7 +213,7 @@ export function DagExecution3DView({
       });
       const outPortRing = new THREE.Mesh(portRingGeom, outPortRingMat);
       outPortRing.rotation.y = Math.PI / 2;
-      outPortRing.position.set(0.86, 0, 0);
+      outPortRing.position.set(0.59, 0, 0);
       nodeGroup.add(outPortRing);
 
       // E. Top Cooling Heatsink Fins (3 Slices)
@@ -222,9 +222,9 @@ export function DagExecution3DView({
         metalness: 0.9,
         roughness: 0.2,
       });
-      [-0.14, 0, 0.14].forEach((fx) => {
+      [-0.10, 0, 0.10].forEach((fx) => {
         const fin = new THREE.Mesh(finGeom, finMat);
-        fin.position.set(fx, 0.44, 0);
+        fin.position.set(fx, 0.30, 0);
         nodeGroup.add(fin);
       });
 
@@ -236,7 +236,7 @@ export function DagExecution3DView({
         roughness: 0.2,
       });
       const beaconMesh = new THREE.Mesh(beaconGeom, beaconMat);
-      beaconMesh.position.set(0, 0.38, 0.19);
+      beaconMesh.position.set(0, 0.26, 0.13);
       nodeGroup.add(beaconMesh);
 
       // G. Center Glowing Quantum Core (Faceted Octahedron)
@@ -247,7 +247,7 @@ export function DagExecution3DView({
         roughness: 0.15,
       });
       const coreMesh = new THREE.Mesh(coreGeom, coreMat);
-      coreMesh.position.z = 0.06;
+      coreMesh.position.z = 0.04;
       nodeGroup.add(coreMesh);
 
       // H. Dual Gyroscopic Orbiting Rings (Clockwise & Counter-Clockwise)
@@ -295,12 +295,12 @@ export function DagExecution3DView({
     for (let i = 0; i < nodePositions.length - 1; i++) {
       // Connect right terminal of node i to left terminal of node i+1
       const p1 = new THREE.Vector3(
-        nodePositions[i][0] + 0.86,
+        nodePositions[i][0] + 0.59,
         nodePositions[i][1],
         nodePositions[i][2]
       );
       const p2 = new THREE.Vector3(
-        nodePositions[i + 1][0] - 0.86,
+        nodePositions[i + 1][0] - 0.59,
         nodePositions[i + 1][1],
         nodePositions[i + 1][2]
       );
@@ -308,12 +308,12 @@ export function DagExecution3DView({
       const mid = new THREE.Vector3()
         .addVectors(p1, p2)
         .multiplyScalar(0.5)
-        .add(new THREE.Vector3(0, i % 2 === 0 ? 0.3 : -0.3, 0.05));
+        .add(new THREE.Vector3(0, i % 2 === 0 ? 0.24 : -0.24, 0.04));
 
       const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
       pipelineCurves.push(curve);
 
-      const tubeGeom = new THREE.TubeGeometry(curve, 36, 0.045, 8, false);
+      const tubeGeom = new THREE.TubeGeometry(curve, 32, 0.030, 8, false);
       const tubeMat = new THREE.MeshStandardMaterial({
         color: 0x27272a,
         emissive: 0x18181b,
@@ -329,7 +329,7 @@ export function DagExecution3DView({
     }
 
     // 6. Traveling Energy Packets (Forward Data Pulse & Reverse Compensation Pulse)
-    const pulseGeom = new THREE.SphereGeometry(0.12, 16, 16);
+    const pulseGeom = new THREE.SphereGeometry(0.08, 16, 16);
 
     const pulseMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     const energyPulse = new THREE.Mesh(pulseGeom, pulseMat);
