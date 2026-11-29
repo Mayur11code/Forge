@@ -71,7 +71,7 @@ export default async function ProjectsPage({
             <Link
               href={`/org/${orgId}/projects/new`}
               scroll={false}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white font-mono text-xs font-semibold px-4 py-2 transition-all shadow-[0_0_20px_rgba(99,102,241,0.35)] shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 font-mono text-xs font-semibold px-4 py-2 transition-all shadow-[0_0_20px_rgba(255,255,255,0.12)] active:scale-[0.98] shrink-0"
             >
               <Plus size={14} />
               <span>New Project</span>

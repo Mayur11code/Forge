@@ -57,7 +57,7 @@ export default async function DashboardPage({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
             href={`/org/${orgId}/workflows/new`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-white transition-all shadow-[0_0_20px_rgba(99,102,241,0.35)]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(255,255,255,0.12)] active:scale-[0.98]"
           >
             <span>+ New Workflow</span>
           </Link>
