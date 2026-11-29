@@ -35,6 +35,7 @@ import {
   type MissingUserInputField,
 } from "../tools/shared-output";
 import { recordClarificationAnswer } from "./proposal-service";
+import { resolveProjectIdByNameOrId } from "@/lib/tasks/projects";
 
 /**
  * The pending question, as reconstructed from the durable transcript.
@@ -358,7 +359,22 @@ export async function submitClarificationAnswer({
   const outcome = await withAgentSessionLock<ClarificationResumeResult>(
     sessionId,
     async () => {
-      const content = buildAnswerContent(interactionId, correlationId, answers);
+      // Resolve human-readable project names or candidate selections to trusted database projectIds
+      const resolvedAnswers: Record<string, unknown> = { ...answers };
+      for (const [field, value] of Object.entries(answers)) {
+        if (field.toLowerCase().endsWith("projectid")) {
+          try {
+            const resolvedId = await resolveProjectIdByNameOrId(session.orgId, value);
+            if (resolvedId) {
+              resolvedAnswers[field] = resolvedId;
+            }
+          } catch {
+            // Fail open: keep original value if lookup fails
+          }
+        }
+      }
+
+      const content = buildAnswerContent(interactionId, correlationId, resolvedAnswers);
 
       const messages = await getMessages(sessionId);
 
@@ -459,7 +475,7 @@ export async function submitClarificationAnswer({
         const recorded = await recordClarificationAnswer(tx, {
           executionId: interactionId,
           sessionId,
-          answers,
+          answers: resolvedAnswers,
         });
 
         if (!recorded) {

@@ -21,11 +21,14 @@ import type { CriticalityDecisions } from "@/lib/workflow-types/workflow-critica
 import { projectProposalToUIGraph } from "@/lib/workflow-types/proposal-ui-projection";
 import { getPusherClient } from "@/lib/pusher/pusher-client";
 import type { AgentStatusEvent } from "@/lib/ai/agent/types";
+import { saveWorkflowState } from "@/app/actions/workflows/workflow";
 
 const POLL_INTERVAL_MS = 2000;
 
 export interface WorkflowAgentDrawerProps {
   orgSlug: string;
+  workflowId?: string;
+  onWorkflowIdChange?: (id: string) => void;
   isOpen: boolean;
   onClose: () => void;
   onPreviewToCanvas: (
@@ -137,6 +140,8 @@ function formatCanvasContext(
 
 export function WorkflowAgentDrawer({
   orgSlug,
+  workflowId,
+  onWorkflowIdChange,
   isOpen,
   onClose,
   onPreviewToCanvas,
@@ -213,27 +218,34 @@ export function WorkflowAgentDrawer({
     }
   }, [onPreviewToCanvas]);
 
-  // Restore active agent session from localStorage across page refreshes
+  // Restore active agent session from localStorage across page refreshes, scoped to workflowId
   useEffect(() => {
     if (typeof window === "undefined" || !orgSlug) return;
-    const storageKey = `forge_wf_agent_session_${orgSlug}`;
-    const promptKey = `forge_wf_agent_prompt_${orgSlug}`;
+    const scopeKey = workflowId || "new";
+    const storageKey = `forge_wf_agent_session_${orgSlug}_${scopeKey}`;
+    const promptKey = `forge_wf_agent_prompt_${orgSlug}_${scopeKey}`;
     const savedSession = localStorage.getItem(storageKey);
     const savedPrompt = localStorage.getItem(promptKey);
 
-    if (savedPrompt && !prompt) {
+    if (savedPrompt) {
       setPrompt(savedPrompt);
+    } else {
+      setPrompt("");
     }
 
-    if (savedSession && !sessionId) {
+    if (savedSession) {
       setSessionId(savedSession);
       void fetchSessionState(savedSession).then((data) => {
         if (!data || data.status === "COMPLETED") {
           localStorage.removeItem(storageKey);
+          setSessionId(null);
         }
       });
+    } else {
+      setSessionId(null);
+      setView(null);
     }
-  }, [orgSlug, sessionId, prompt, fetchSessionState]);
+  }, [orgSlug, workflowId, fetchSessionState]);
 
   // Real-time Pusher Subscription with strict tenant isolation
   useEffect(() => {
@@ -348,6 +360,27 @@ export function WorkflowAgentDrawer({
     setError(null);
     setView(null);
 
+    let activeWfId = workflowId;
+    if (!activeWfId) {
+      try {
+        const createRes = await saveWorkflowState(
+          orgSlug,
+          currentName || "Untitled workflow",
+          currentNodes || [],
+          currentEdges || [],
+          currentDescription ?? null
+        );
+        if (createRes.success && createRes.workflowId) {
+          activeWfId = createRes.workflowId;
+          if (onWorkflowIdChange) {
+            onWorkflowIdChange(activeWfId);
+          }
+        }
+      } catch (err) {
+        console.warn("[AGENT DRAWER] Could not pre-create draft workflow:", err);
+      }
+    }
+
     const canvasContext = formatCanvasContext(
       currentNodes,
       currentEdges,
@@ -382,8 +415,15 @@ export function WorkflowAgentDrawer({
 
       setSessionId(body.sessionId);
       if (typeof window !== "undefined") {
-        localStorage.setItem(`forge_wf_agent_session_${orgSlug}`, body.sessionId);
-        localStorage.setItem(`forge_wf_agent_prompt_${orgSlug}`, trimmed);
+        const targetKey = activeWfId || "new";
+        localStorage.setItem(`forge_wf_agent_session_${orgSlug}_${targetKey}`, body.sessionId);
+        localStorage.setItem(`forge_wf_agent_prompt_${orgSlug}_${targetKey}`, trimmed);
+        if (activeWfId) {
+          localStorage.removeItem(`forge_wf_agent_session_${orgSlug}_new`);
+          localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}_new`);
+          localStorage.removeItem(`forge_wf_agent_session_${orgSlug}`);
+          localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}`);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to start agent.");
@@ -517,7 +557,11 @@ export function WorkflowAgentDrawer({
       const matData = (await matRes.json()) as { workflowId?: string };
       if (matData.workflowId) {
         if (typeof window !== "undefined") {
+          const key = workflowId || "new";
+          localStorage.removeItem(`forge_wf_agent_session_${orgSlug}_${key}`);
+          localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}_${key}`);
           localStorage.removeItem(`forge_wf_agent_session_${orgSlug}`);
+          localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}`);
         }
         if (onMaterialized) {
           onMaterialized(matData.workflowId);
@@ -532,7 +576,11 @@ export function WorkflowAgentDrawer({
 
   const handleStartOver = () => {
     if (typeof window !== "undefined") {
+      const key = workflowId || "new";
+      localStorage.removeItem(`forge_wf_agent_session_${orgSlug}_${key}`);
+      localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}_${key}`);
       localStorage.removeItem(`forge_wf_agent_session_${orgSlug}`);
+      localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}`);
     }
     setSessionId(null);
     setView(null);
@@ -544,6 +592,8 @@ export function WorkflowAgentDrawer({
 
   const handleEditPrompt = () => {
     if (typeof window !== "undefined") {
+      const key = workflowId || "new";
+      localStorage.removeItem(`forge_wf_agent_session_${orgSlug}_${key}`);
       localStorage.removeItem(`forge_wf_agent_session_${orgSlug}`);
     }
     setSessionId(null);
@@ -827,8 +877,10 @@ export function WorkflowAgentDrawer({
                           <option value="">Select an option...</option>
                           {field.candidateValues?.map((cand, cIdx) => (
                             <option key={cIdx} value={String(cIdx)}>
-                              {typeof cand === "object"
-                                ? JSON.stringify(cand)
+                              {typeof cand === "object" && cand !== null
+                                ? ((cand as Record<string, unknown>).name as string) ||
+                                  ((cand as Record<string, unknown>).title as string) ||
+                                  JSON.stringify(cand)
                                 : String(cand)}
                             </option>
                           ))}

@@ -4,7 +4,7 @@ import { db } from "@/lib/prisma/db";
 import { retrieveRelevantContextWithProvenance } from "@/lib/vector/retreiver";
 
 export interface RetrievedSource {
-  type: "task" | "workflow" | "document";
+  type: "task" | "workflow" | "document" | "project";
   id: string;
   title: string;
   reference: string;
@@ -100,7 +100,40 @@ export async function retrieveOrganizationContext({
       }
     }
 
-    // 2. Authoritative Workflows & Execution History from PostgreSQL
+    // 2. Authoritative Projects from PostgreSQL
+    if (typeof db?.project?.findMany === "function") {
+      const projects = await db.project.findMany({
+        where: {
+          orgId,
+          archivedAt: null,
+        },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+        },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+      });
+
+      if (projects && projects.length > 0) {
+        const projectLines = projects.map((p) => {
+          sources.push({
+            type: "project",
+            id: p.id,
+            title: p.name,
+            reference: `Project "${p.name}" (${p.id})`,
+          });
+          const descStr = p.description
+            ? ` - Description: ${sanitizeRetrievedText(p.description).slice(0, 150)}`
+            : "";
+          return `- "${p.name}" (ID: ${p.id})${descStr}`;
+        });
+        sections.push(`### Organization Projects:\n${projectLines.join("\n")}`);
+      }
+    }
+
+    // 3. Authoritative Workflows & Execution History from PostgreSQL
     if (typeof db?.workflow?.findMany === "function") {
       const workflows = await db.workflow.findMany({
         where: {

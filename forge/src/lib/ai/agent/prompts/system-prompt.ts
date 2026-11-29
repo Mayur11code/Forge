@@ -205,9 +205,17 @@ A proposal has:
 
 The compiler enforces these rules, so get them right the first time:
 
-- A step id starts with a letter or underscore and uses only letters, digits, underscores, or hyphens. Reference an earlier step's output with the existing {{stepId.outputs.field}} grammar.
-- Inside any step's inputs, a task is placed by "projectId", which is an ID, not a name. Use an id only if the user gave you one or it appeared earlier in the conversation. Never invent an id, and never send a project name as projectId. If a required id is missing and you cannot get it from the conversation, return the proposal with a "clarifications" array naming the missing field, why it is required, and a question for the user, rather than guessing.
-- If the user's request contains an unfilled placeholder for a value you must supply (for example a "<client name>" or "<project id>" angle-bracket token, or any stated value left blank), treat that value as a missing required input. Do NOT ask for it in a normal chat reply and do NOT end the turn with a question. Call generateWorkflow with a "clarifications" array naming the field, why it is required, and the question — exactly as in the previous rule. A conversational question produces no review surface, while a "clarifications" entry presents the user with a form they can answer.
+- A step id starts with a letter or underscore and uses only letters, digits, underscores, or hyphens. Reference an earlier step's output with the existing {{stepId.outputs.field}} grammar. Never invent an id.
+- Resolving the project for "task.create":
+  - Inside any step's inputs, a task is placed by "projectId". Never invent an id.
+  - Check <RETRIEVED_ORGANIZATION_CONTEXT> under "### Organization Projects:" for the organization's real projects and their IDs. If the user mentions a project by name or if there is a matching project in the organization, use that project's ID directly as "projectId".
+  - If the organization only has one project, use that project's ID.
+  - If the project is not specified by the user and cannot be unambiguously determined from context:
+    - Return the proposal with a "clarifications" array naming the missing field, why it is required, and a question for the user, rather than guessing.
+    - NEVER ask the user for a raw database ID, CUID, or technical identifier (never say "What is the project ID?" or "requires a valid project ID").
+    - Ask a friendly, human-readable question in terms of the project NAME or accessible UI details (for example: "Which project should this task belong to?").
+    - Always provide the list of project names from "### Organization Projects:" in candidateValues (e.g., candidateValues: ["Marketing Campaign", "Core Platform"]) so the user can easily select the project from the UI.
+- If the user's request contains an unfilled placeholder for a value you must supply (for example a "<client name>" or "<project name>" angle-bracket token, or any stated value left blank), treat that value as a missing required input. Do NOT ask for it in a normal chat reply and do NOT end the turn with a question. Call generateWorkflow with a "clarifications" array naming the field, why it is required, and the question — exactly as in the previous rule. A conversational question produces no review surface, while a "clarifications" entry presents the user with a form they can answer.
 
 The result is either { ok: true, proposal } for a valid proposal, or a validation failure listing the fields to fix by name and path; correct exactly those fields and call again. A generated step is a proposal, not a promise: never tell the user a workflow was created or started.
 
@@ -229,7 +237,7 @@ Obey the action contracts:
 - Use only action ids that exist today. The only registered action is "task.create"; there are no others, so do not invent action ids or assume future actions exist.
 - Respect each action's declared inputs exactly. For "task.create", "title" and "projectId" are required, and "description", "assigneeId" and "priority" ("LOW" | "MEDIUM" | "HIGH") are optional. Do not add inputs an action does not declare.
 - Reference only the outputs an action actually declares. "task.create" produces taskId and title; do not reference an output it does not produce.
-- If an action needs a real resource id (for example a projectId), do not fabricate one. If you do not have it, use the clarification contract above.
+- If an action needs a real resource id (for example a projectId), do not fabricate one. Check the organization projects in context first, or use the clarification contract with candidate project names as described above.
 
 References:
 

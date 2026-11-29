@@ -63,6 +63,7 @@ function CanvasArea({
   initialPublishedVersionNumber = null,
   initialIsActive = false,
 }: WorkflowCanvasProps) {
+  const [currentWorkflowId, setCurrentWorkflowId] = useState<string | undefined>(workflowId);
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const [nodes, setNodes, onNodesChange] = useNodesState<AppNode>(initialNodes || []);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges || []);
@@ -77,6 +78,10 @@ function CanvasArea({
     initialPublishedVersionNumber,
   );
   const [isActive, setIsActive] = useState(initialIsActive);
+
+  useEffect(() => {
+    setCurrentWorkflowId(workflowId);
+  }, [workflowId]);
 
   // Selected node state lifted for reliable drawer sync
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -328,6 +333,7 @@ function CanvasArea({
             nextDescription,
           );
           if (result.success) {
+            setCurrentWorkflowId(result.workflowId);
             toast.success('Workflow created.');
             router.push(`/org/${orgId}/workflows/${result.workflowId}`);
           } else {
@@ -388,6 +394,7 @@ function CanvasArea({
             return;
           }
           targetWfId = saveRes.workflowId;
+          setCurrentWorkflowId(saveRes.workflowId);
         } else if (hasUnsavedChanges) {
           const updateRes = await updateWorkflowState(
             orgId,
@@ -712,6 +719,11 @@ function CanvasArea({
           {/* Autonomous AI Workflow Architect Drawer */}
           <WorkflowAgentDrawer
             orgSlug={orgId}
+            workflowId={currentWorkflowId}
+            onWorkflowIdChange={(newId) => {
+              setCurrentWorkflowId(newId);
+              router.replace(`/org/${orgId}/workflows/${newId}`);
+            }}
             isOpen={isAiAssistantOpen}
             onClose={() => setIsAiAssistantOpen(false)}
             onPreviewToCanvas={handleAiPreview}
