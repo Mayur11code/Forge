@@ -10,7 +10,7 @@ interface NodeData {
   label: string;
   typeBadge: string;
   description: string;
-  status: "idle" | "running" | "success" | "error" | "compensating";
+  status: "idle" | "running" | "success" | "error" | "compensating" | "compensated";
   durationMs?: number;
   isolation: string;
   payload: Record<string, unknown>;
@@ -250,9 +250,9 @@ export function InteractiveWorkflowShowcase() {
             appendLog("✖ Step 4 FAILED: Inventory allocation conflict: SKU_FORGE_BLADE_01 locked by foreign tenant.");
             appendLog("⚡ ENGAGING REVERSE SAGA COMPENSATION CASCADE...");
 
-            // Compensate Node 2 (Stripe Release)
+            // Reverse Step A: Reverse energy travels along segment 2 from Node 3 to Node 2
+            setActiveStepIndex(2);
             simulationTimerRef.current = setTimeout(() => {
-              setActiveStepIndex(2);
               setNodes((prev) =>
                 prev.map((n, i) => (i === 2 ? { ...n, status: "compensating" } : n))
               );
@@ -264,7 +264,7 @@ export function InteractiveWorkflowShowcase() {
                     i === 2
                       ? {
                           ...n,
-                          status: "idle",
+                          status: "compensated",
                           description: "Hold released via reverse saga",
                         }
                       : n
@@ -272,28 +272,47 @@ export function InteractiveWorkflowShowcase() {
                 );
                 appendLog("✓ Stripe hold successfully voided. Zero orphaned charges.");
 
-                // Compensate Node 1 (Release Mutex)
+                // Reverse Step B: Reverse energy travels along segment 1 from Node 2 to Node 1
                 setActiveStepIndex(1);
-                setNodes((prev) =>
-                  prev.map((n, i) => (i === 1 ? { ...n, status: "compensating" } : n))
-                );
-                appendLog("↩ Compensating Step 2: Releasing fraud scoring mutex lock...");
-
                 simulationTimerRef.current = setTimeout(() => {
                   setNodes((prev) =>
-                    prev.map((n, i) =>
-                      i === 1
-                        ? {
-                            ...n,
-                            status: "idle",
-                            description: "Mutex cleanly released",
-                          }
-                        : n
-                    )
+                    prev.map((n, i) => (i === 1 ? { ...n, status: "compensating" } : n))
                   );
-                  appendLog("✓ Mutex released. Distributed state cleanly rolled back with 0 leak.");
-                  setIsSimulating(false);
-                  setActiveStepIndex(-1);
+                  appendLog("↩ Compensating Step 2: Releasing fraud scoring mutex lock...");
+
+                  simulationTimerRef.current = setTimeout(() => {
+                    setNodes((prev) =>
+                      prev.map((n, i) =>
+                        i === 1
+                          ? {
+                              ...n,
+                              status: "compensated",
+                              description: "Mutex cleanly released",
+                            }
+                          : n
+                      )
+                    );
+                    appendLog("✓ Mutex released. Distributed lock cleanly rolled back.");
+
+                    // Reverse Step C: Reverse energy travels along segment 0 back to Trigger
+                    setActiveStepIndex(0);
+                    simulationTimerRef.current = setTimeout(() => {
+                      setNodes((prev) =>
+                        prev.map((n, i) =>
+                          i === 0
+                            ? {
+                                ...n,
+                                status: "compensated",
+                                description: "Transaction aborted & dead-lettered",
+                              }
+                            : n
+                        )
+                      );
+                      appendLog("✓ Reverse saga rollback complete: All causal side-effects compensated (100% invariant guarantee).");
+                      setIsSimulating(false);
+                      setActiveStepIndex(-1);
+                    }, 850);
+                  }, 850);
                 }, 800);
               }, 900);
             }, 800);
@@ -388,9 +407,13 @@ export function InteractiveWorkflowShowcase() {
                   <span
                     className={
                       selectedNode.status === "success"
-                        ? "text-zinc-100 font-bold"
+                        ? "text-emerald-400 font-bold"
                         : selectedNode.status === "error"
-                        ? "text-red-400 font-bold"
+                        ? "text-rose-400 font-bold"
+                        : selectedNode.status === "compensating" || selectedNode.status === "compensated"
+                        ? "text-amber-400 font-bold"
+                        : selectedNode.status === "running"
+                        ? "text-cyan-400 font-bold"
                         : "text-zinc-400"
                     }
                   >

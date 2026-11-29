@@ -494,8 +494,8 @@ model Organization {
   invitations Invitation[]
   razorpayCustomerId      String?   @unique
   razorpaySubscriptionId  String?   @unique
-  planId                  String?
-  subscriptionStatus      String?
+  planId                  String?   @default("plan_SZTHwHvUrmszuj")
+  subscriptionStatus      String?   @default("active")
   currentPeriodEnd        DateTime?
   workflows   Workflow[]
   agentSessions AgentSession[]

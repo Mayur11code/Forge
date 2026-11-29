@@ -153,6 +153,22 @@ export async function sendMessageAction(
           content: trimmed,
         },
       });
+
+      // Immediate in-process trigger so the user gets an immediate response without waiting for background QStash
+      import("@/app/api/worker/agent-loop/al").then(({ handleAgentLoop }) => {
+        handleAgentLoop({
+          event: {
+            data: {
+              orgId,
+              sessionId: created.id,
+              expectedStep: 0,
+            },
+          },
+        }).catch((err) => {
+          console.warn("[SEND_MESSAGE_ACTION] In-process agent loop trigger error:", err);
+        });
+      });
+
       return { success: true, data: { sessionId: created.id, status: created.status } };
     }
 
@@ -165,6 +181,21 @@ export async function sendMessageAction(
         role: "user",
         content: trimmed,
       },
+    });
+
+    const stepToRun = continued.currentStep;
+    import("@/app/api/worker/agent-loop/al").then(({ handleAgentLoop }) => {
+      handleAgentLoop({
+        event: {
+          data: {
+            orgId,
+            sessionId: continued.id,
+            expectedStep: stepToRun,
+          },
+        },
+      }).catch((err) => {
+        console.warn("[SEND_MESSAGE_ACTION] In-process agent loop trigger error:", err);
+      });
     });
 
     return { success: true, data: { sessionId: continued.id, status: continued.status } };

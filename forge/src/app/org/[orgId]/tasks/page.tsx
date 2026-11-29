@@ -146,17 +146,26 @@ export default async function TasksPage({
   });
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto p-2">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-zinc-800/80 pb-5">
+    <div className="space-y-8 animate-in fade-in duration-300 pb-16">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">All Tasks</h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-white">
+              All Tasks
+            </h1>
+            <span className="text-xs font-medium text-zinc-400 bg-zinc-900 border border-zinc-800 px-2 py-0.5 rounded-md">
+              {totalCount} {totalCount === 1 ? "task" : "tasks"}
+            </span>
+          </div>
           <p className="text-xs text-zinc-400 mt-1">
-            Aggregated cross-project task pipeline for <span className="text-zinc-200 font-medium">{organization.name}</span>
+            Aggregated cross-project task pipeline for{" "}
+            <span className="text-zinc-200 font-medium">{organization.name}</span>.
           </p>
         </div>
 
-        <div className="text-xs text-zinc-500">
-          Viewing as <span className="font-mono text-zinc-300">{session?.user?.name || session?.user?.email}</span>
+        <div className="text-xs text-zinc-400 bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-lg shrink-0">
+          Operator: <span className="text-zinc-200 font-medium">{session?.user?.name || session?.user?.email || "Session"}</span>
         </div>
       </div>
 

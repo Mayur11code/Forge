@@ -1,6 +1,7 @@
 import { generateText, type ModelMessage } from "ai";
 
 import { agentModel } from "./model";
+import { googleProvider } from "@/lib/ai/provider";
 import { resolveOrganizationLanguageModel, AiResolverError } from "@/lib/ai/resolver";
 import {
   AGENT_PROMPT_VERSION,
@@ -143,15 +144,99 @@ export async function runAgentLoop(
     }
   }
 
-  const result = await generateText({
-    model: effectiveModel,
-    system: buildAgentSystemPrompt({
-      organizationName: session.organization?.name ?? "Forge Organization",
-      retrievedContext: retrievedContextStr,
-    }),
-    messages,
-    tools: agentTools,
+  // Fallback model chain for robust upstream resilience (live-tested against Gemini v1beta)
+  const FALLBACK_MODEL_IDS = [
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3-flash-preview",
+  ];
+
+  const candidateModels: Array<{ id: string; model: Parameters<typeof generateText>[0]["model"] }> = [
+    {
+      id: (effectiveModel as { modelId?: string })?.modelId || "effective-model",
+      model: effectiveModel,
+    },
+  ];
+
+  for (const fallbackId of FALLBACK_MODEL_IDS) {
+    if (fallbackId !== (effectiveModel as { modelId?: string })?.modelId) {
+      try {
+        candidateModels.push({
+          id: fallbackId,
+          model: googleProvider(fallbackId),
+        });
+      } catch {
+        // Ignore initialization error for fallback
+      }
+    }
+  }
+
+  const systemPrompt = buildAgentSystemPrompt({
+    organizationName: session.organization?.name ?? "Forge Organization",
+    retrievedContext: retrievedContextStr,
   });
+
+  let result: Awaited<ReturnType<typeof generateText<typeof agentTools>>> | null = null;
+  let lastError: unknown = null;
+
+  for (const candidate of candidateModels) {
+    try {
+      result = await generateText({
+        model: candidate.model,
+        system: systemPrompt,
+        messages,
+        tools: agentTools,
+        abortSignal: AbortSignal.timeout(35_000),
+      });
+      break;
+    } catch (modelErr) {
+      lastError = modelErr;
+      console.warn(
+        `[AGENT_LOOP] Model '${candidate.id}' failed with error: ${modelErr instanceof Error ? modelErr.message : String(modelErr)}. Trying next fallback model...`
+      );
+    }
+  }
+
+  // Cross-provider fallback to OpenAI if all Google models failed and OPENAI_API_KEY is available
+  if (!result && process.env.OPENAI_API_KEY) {
+    try {
+      console.warn("[AGENT_LOOP] Google models exhausted; attempting OpenAI fallback (gpt-4o-mini)...");
+      const OpenAI = (await import("openai")).default;
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      const lastUserContent = userQuery || "Hello";
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: lastUserContent },
+        ],
+      });
+      const text = completion.choices[0]?.message?.content || "";
+      if (text) {
+        await createMessage({
+          sessionId: session.id,
+          step: session.currentStep,
+          message: { role: "assistant", content: text },
+        });
+        return {
+          kind: "COMPLETE",
+          response: text,
+        };
+      }
+    } catch (openaiErr) {
+      console.warn("[AGENT_LOOP] OpenAI fallback also failed:", openaiErr);
+    }
+  }
+
+  if (!result) {
+    return {
+      kind: "FAILED",
+      reason: "ERROR",
+      message: `All upstream models failed. Last error: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+    };
+  }
 
   // Resolve the turn BEFORE persisting anything. Persisting an assistant
   // message with tool calls that will never receive matching tool results

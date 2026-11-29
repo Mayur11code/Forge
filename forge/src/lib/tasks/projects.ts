@@ -155,3 +155,58 @@ export async function resolveProjectNameInOrg(
 
   return { kind: "AMBIGUOUS", candidates };
 }
+
+/**
+ * Helper to resolve a project name, database id, or candidate value to a real database Project ID.
+ * Strictly scoped to orgId.
+ *
+ * Handles:
+ * 1. String or object input ({ id?: string, name?: string }).
+ * 2. If the input is already a valid project ID in this org, returns it.
+ * 3. Case-insensitive exact name match.
+ * 4. Case-insensitive substring match.
+ * 5. Single-project fallback in org when the org only has 1 project.
+ */
+export async function resolveProjectIdByNameOrId(
+  orgId: string,
+  identifierOrName: unknown,
+): Promise<string | null> {
+  if (!identifierOrName) return null;
+
+  let raw = "";
+  if (typeof identifierOrName === "string") {
+    raw = identifierOrName.trim();
+  } else if (typeof identifierOrName === "object" && identifierOrName !== null) {
+    if ("id" in identifierOrName && typeof (identifierOrName as { id: unknown }).id === "string") {
+      raw = (identifierOrName as { id: string }).id.trim();
+    } else if ("name" in identifierOrName && typeof (identifierOrName as { name: unknown }).name === "string") {
+      raw = (identifierOrName as { name: string }).name.trim();
+    }
+  }
+
+  if (!raw) return null;
+
+  // 1. Direct ID lookup in this org
+  const byId = await prisma.project.findFirst({
+    where: {
+      id: raw,
+      orgId,
+    },
+    select: { id: true },
+  });
+  if (byId) return byId.id;
+
+  // 2. Name resolution in this org
+  const resolved = await resolveProjectNameInOrg(orgId, raw);
+  if (resolved.kind === "FOUND") {
+    return resolved.project.id;
+  }
+
+  // 3. If there is only 1 project in the organization, fallback to it
+  const allProjects = await listProjectsInOrg(orgId, { take: 2 });
+  if (allProjects.length === 1) {
+    return allProjects[0].id;
+  }
+
+  return null;
+}

@@ -44,6 +44,8 @@ interface WorkflowEditorHeaderProps {
   onPublish?: () => void;
   onToggleActive?: (nextActive: boolean) => void;
   onOpenSimulation?: () => void;
+  onToggleAiAssistant?: () => void;
+  isAiAssistantOpen?: boolean;
 }
 
 export default function WorkflowEditorHeader({
@@ -68,6 +70,8 @@ export default function WorkflowEditorHeader({
   onPublish,
   onToggleActive,
   onOpenSimulation,
+  onToggleAiAssistant,
+  isAiAssistantOpen = false,
 }: WorkflowEditorHeaderProps) {
   const [isEditingName, setIsEditingName] = useState(false);
   const [draftName, setDraftName] = useState(name);
@@ -414,6 +418,25 @@ export default function WorkflowEditorHeader({
 
         {/* Right: Actions Hierarchy */}
         <div className="flex items-center gap-2 shrink-0">
+          {/* AI Workflow Architect */}
+          {onToggleAiAssistant && (
+            <button
+              type="button"
+              onClick={onToggleAiAssistant}
+              className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-mono font-semibold transition-all shadow-sm ${
+                isAiAssistantOpen
+                  ? "border-white bg-white text-zinc-950 shadow-[0_0_16px_rgba(255,255,255,0.25)]"
+                  : "border-white/[0.12] bg-[#0c0c14]/80 text-zinc-200 hover:text-white hover:border-white/30 hover:bg-white/[0.08]"
+              }`}
+              title="Autonomous AI Workflow Architect"
+            >
+              <span className={`font-mono text-[9px] font-bold tracking-wider px-1 py-0.5 rounded ${isAiAssistantOpen ? "bg-zinc-900 text-white" : "bg-white/[0.08] text-zinc-300"}`}>
+                F // AI
+              </span>
+              <span>AI Architect</span>
+            </button>
+          )}
+
           {/* Pause / Activate */}
           {workflowId && publishedVersionNumber !== null && onToggleActive && (
             <button

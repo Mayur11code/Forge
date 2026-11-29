@@ -149,6 +149,7 @@ export async function handleToolExecution({
       // Capturing the intent here and awaiting it AFTER the `finally` is what
       // keeps it out of the catch that would otherwise call `failAgentSession`.
       let notify: (() => Promise<void>) | null = null;
+      let shouldContinueLoop = false;
 
       try {
         const executor =
@@ -310,6 +311,10 @@ export async function handleToolExecution({
           return;
         }
 
+        if (!clarification && !parksProposal) {
+          shouldContinueLoop = true;
+        }
+
         // The outcome is durable. Only now build the notification intent, to be
         // delivered after this error boundary has closed.
         if (clarification) {
@@ -393,6 +398,30 @@ export async function handleToolExecution({
             error,
           );
         }
+      }
+
+      // If this tool execution was NOT a halt (neither clarification nor parked proposal),
+      // continue the agent loop immediately so the session does not stall in RUNNING.
+      if (shouldContinueLoop && process.env.NODE_ENV !== "test") {
+        import("@/lib/ai/agent/outbox").then(({ dispatchOutboxBatch }) => {
+          dispatchOutboxBatch(10).catch((err) => {
+            console.warn("[TOOL WORKER] Outbox dispatch warning:", err);
+          });
+        });
+
+        import("@/app/api/worker/agent-loop/al").then(({ handleAgentLoop }) => {
+          handleAgentLoop({
+            event: {
+              data: {
+                orgId: execution.session.orgId,
+                sessionId: execution.sessionId,
+                expectedStep,
+              },
+            },
+          }).catch((err) => {
+            console.warn("[TOOL WORKER] In-process agent loop continuation error:", err);
+          });
+        });
       }
     }),
   );

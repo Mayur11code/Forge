@@ -1,14 +1,15 @@
-import React from 'react';
-import { notFound } from 'next/navigation';
-import { db } from '@/lib/prisma/db';
-import { getOrgAccess } from '@/features/organizations/getOrgAccess';
-import { MembersTable, MemberItem } from '@/features/organizations/components/invitation/members-table';
-import InviteMemberModal from '@/features/organizations/components/invitation/InviteMemberModal';
+// src/app/org/[orgId]/members/page.tsx
+import React from "react";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/prisma/db";
+import { getOrgAccess } from "@/features/organizations/getOrgAccess";
+import { MembersTable, MemberItem } from "@/features/organizations/components/invitation/members-table";
+import InviteMemberModal from "@/features/organizations/components/invitation/InviteMemberModal";
 
 export default async function MembersPage({ params }: { params: Promise<{ orgId: string }> }) {
   const { orgId } = await params;
 
-  // 1. Authenticate and Authorize against verified organization membership
+  // 1. Authenticate and Authorize
   const access = await getOrgAccess(orgId);
   if (!access) {
     notFound();
@@ -37,8 +38,8 @@ export default async function MembersPage({ params }: { params: Promise<{ orgId:
 
   // 3. Transform to Member shape for client table
   const members: MemberItem[] = memberships.map((m) => {
-    const userName = m.user?.name?.trim() || m.user?.email?.split('@')[0] || "Unknown User";
-    const userHandle = m.user?.email ? `@${m.user.email.split('@')[0]}` : "@unknown";
+    const userName = m.user?.name?.trim() || m.user?.email?.split("@")[0] || "Unknown User";
+    const userHandle = m.user?.email ? `@${m.user.email.split("@")[0]}` : "@unknown";
     const roleFormatted = m.role.charAt(0).toUpperCase() + m.role.slice(1).toLowerCase();
 
     return {
@@ -53,41 +54,41 @@ export default async function MembersPage({ params }: { params: Promise<{ orgId:
     };
   });
 
-  // Role-based visibility: only ADMINs can issue invitations
   const canInvite = access.membership.role === "ADMIN";
 
   return (
-    <div className="w-full max-w-[1600px] mx-auto space-y-8 animate-in fade-in duration-500">
-      {/* --- SECTION 1: INVITES (Admin Only) --- */}
-      {canInvite && (
-        <section className="w-full">
-          <div className="p-1">
-            <div className="w-full h-40 rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/20 flex flex-col items-center justify-center text-zinc-500 gap-2">
-              <InviteMemberModal orgSlug={orgId} />
-            </div>
+    <div className="space-y-8 animate-in fade-in duration-300 pb-16">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-white">
+              Team Members
+            </h1>
+            <span className="text-xs font-medium text-zinc-400 bg-zinc-900 border border-zinc-800 px-2 py-0.5 rounded-md">
+              {members.length} {members.length === 1 ? "seat" : "seats"}
+            </span>
           </div>
-        </section>
-      )}
-
-      {/* --- SECTION 2: MEMBERS HEADER --- */}
-      <section className="space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-1">
-          <div>
-            <h2 className="text-xl font-semibold text-zinc-100">Team Members</h2>
-            <p className="text-sm text-zinc-400 mt-1">
-              Manage access, roles, and status for {access.organization.name}.
-            </p>
-          </div>
+          <p className="text-xs text-zinc-400 mt-1">
+            Manage access, roles, and status for{" "}
+            <span className="text-zinc-200 font-medium">{access.organization.name}</span>.
+          </p>
         </div>
 
-        {/* --- SECTION 3: MEMBERS TABLE --- */}
-        <MembersTable
-          initialMembers={members}
-          orgSlug={orgId}
-          currentUserRole={access.membership.role}
-          currentUserId={access.userId}
-        />
-      </section>
+        {canInvite && (
+          <div className="shrink-0">
+            <InviteMemberModal orgSlug={orgId} />
+          </div>
+        )}
+      </div>
+
+      {/* Members Table */}
+      <MembersTable
+        initialMembers={members}
+        orgSlug={orgId}
+        currentUserRole={access.membership.role}
+        currentUserId={access.userId}
+      />
     </div>
   );
 }

@@ -217,7 +217,14 @@ export function getCoreEnv(env: Record<string, string | undefined> = process.env
 }
 
 export function getAiEnv(env: Record<string, string | undefined> = process.env) {
-  return validateWithSchema(aiServerSchema, env, "AI");
+  const normalized = {
+    ...env,
+    GEMINI_API_KEY:
+      env.GEMINI_API_KEY ||
+      env.GOOGLE_GENERATIVE_AI_API_KEY ||
+      env.GOOGLE_API_KEY,
+  };
+  return validateWithSchema(aiServerSchema, normalized, "AI");
 }
 
 export function getQstashEnv(env: Record<string, string | undefined> = process.env) {

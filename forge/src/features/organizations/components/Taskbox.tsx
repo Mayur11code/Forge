@@ -64,21 +64,28 @@ export default function TaskBox(props: TaskBoxProps) {
     }
   );
 
-  async function handleAddTask(title: string) {
+  async function handleAddTask(
+    input: string | { title: string; description?: string; priority?: TaskStatus | "LOW" | "MEDIUM" | "HIGH"; assigneeId?: string | null }
+  ) {
     if (!isProjectMode) return { success: false, error: "Not in project mode" };
+
+    const title = typeof input === "string" ? input : input.title;
+    const description = typeof input === "string" ? "No description provided." : (input.description || "No description provided.");
+    const priority = typeof input === "string" ? "MEDIUM" : ((input.priority as "LOW" | "MEDIUM" | "HIGH") || "MEDIUM");
+    const assigneeId = typeof input === "string" ? null : (input.assigneeId || null);
 
     const tempId = "temp-" + Date.now();
     const tempTask: Task = {
       id: tempId,
       title,
       status: "TODO",
-      priority: "MEDIUM",
+      priority,
       projectId: props.projectId,
-      assigneeId: null,
+      assigneeId,
       createdAt: new Date(),
       updatedAt: new Date(),
       completedAt: null,
-      description: "No description provided.",
+      description,
       originType: "USER",
       originWorkflowId: null,
       originWorkflowVersionId: null,
@@ -90,7 +97,13 @@ export default function TaskBox(props: TaskBoxProps) {
     });
 
     try {
-      const result = await createTask({ title, projectId: props.projectId });
+      const result = await createTask({
+        title,
+        description: description === "No description provided." ? undefined : description,
+        priority,
+        assigneeId: assigneeId || undefined,
+        projectId: props.projectId,
+      });
 
       if (result.success && result.task) {
         startTransition(() => {
@@ -122,10 +135,10 @@ export default function TaskBox(props: TaskBoxProps) {
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Main Task Management Container */}
         <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-6 shadow-2xl backdrop-blur-xl space-y-6">
-          {/* Quick Task Creation (in project mode) */}
+          {/* Task Creation (in project mode) */}
           {isProjectMode && (
-            <div className="pb-4 border-b border-zinc-800/80">
-              <CreateTaskForm onCreate={handleAddTask} />
+            <div className="pb-4 border-b border-white/[0.06]">
+              <CreateTaskForm onCreate={handleAddTask} members={props.members} />
             </div>
           )}
 

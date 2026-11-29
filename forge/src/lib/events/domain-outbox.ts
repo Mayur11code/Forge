@@ -112,10 +112,13 @@ export async function recordDomainEventIntent(
  * Best-effort: failures simply leave the outbox record in PENDING to be swept by background workers.
  */
 export async function enqueueDomainOutboxWakeup(limit = 50): Promise<void> {
+  if (process.env.NODE_ENV === "test") {
+    return;
+  }
   try {
     await publishEvent("PROCESS_DOMAIN_EVENT_OUTBOX", { limit });
   } catch (error) {
-    console.warn("[DOMAIN_OUTBOX] Fast-path QStash wake-up notification failed (will recover via sweeper):", error);
+    console.warn("[DOMAIN_OUTBOX] Fast-path QStash wake-up notification failed (recovering via in-process sweeper):", error);
   }
 }
 

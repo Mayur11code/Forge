@@ -277,8 +277,9 @@ export async function dispatchWorkflowOutboxBatch({
     } catch (error) {
       failed += 1;
       const errorMessage = error instanceof Error ? error.message : String(error);
+      const isNonRetriable = errorMessage.includes("Invalid payload for event");
 
-      if (row.attempts < row.maxAttempts) {
+      if (!isNonRetriable && row.attempts < row.maxAttempts) {
         const backoffTable = WORKFLOW_OUTBOX_BACKOFF_MS;
         const baseDelay = backoffTable[Math.min(row.attempts - 1, backoffTable.length - 1)];
         const jitter = Math.floor(Math.random() * 200);
@@ -302,7 +303,7 @@ export async function dispatchWorkflowOutboxBatch({
           `[OUTBOX] Event ${row.id} publish failed (attempt ${row.attempts}/${row.maxAttempts}); retrying in ${delayMs}ms: ${errorMessage}`,
         );
       } else {
-        // Retries exhausted -> DEAD_LETTERED
+        // Retries exhausted or non-retriable validation failure -> DEAD_LETTERED immediately
         deadLettered += 1;
         await db.workflowOutbox.updateMany({
           where: {
@@ -313,12 +314,14 @@ export async function dispatchWorkflowOutboxBatch({
             status: WorkflowOutboxStatus.DEAD_LETTERED,
             deadLetteredAt: new Date(),
             leaseToken: null,
-            lastError: `Exhausted ${row.attempts} attempts: ${errorMessage.slice(0, 1000)}`,
+            lastError: isNonRetriable
+              ? `Non-retriable payload error: ${errorMessage.slice(0, 1000)}`
+              : `Exhausted ${row.attempts} attempts: ${errorMessage.slice(0, 1000)}`,
           },
         });
 
         console.error(
-          `[OUTBOX] Event ${row.id} for StepRun ${row.stepRunId} exhausted retries. Marked DEAD_LETTERED.`,
+          `[OUTBOX] Event ${row.id} for StepRun ${row.stepRunId} ${isNonRetriable ? "failed validation" : "exhausted retries"}. Marked DEAD_LETTERED.`,
         );
 
         await db.executionAuditLog.create({
@@ -327,7 +330,7 @@ export async function dispatchWorkflowOutboxBatch({
             stepId: row.stepRunId,
             logLevel: "ERROR",
             eventType: "EXECUTION_HALTED",
-            message: `Outbox event ${row.id} dead-lettered after ${row.attempts} failed dispatch attempts`,
+            message: `Outbox event ${row.id} dead-lettered ${isNonRetriable ? "due to invalid payload" : `after ${row.attempts} failed dispatch attempts`}`,
             payload: {
               outboxId: row.id,
               runId: row.runId,
@@ -335,12 +338,13 @@ export async function dispatchWorkflowOutboxBatch({
               orgId: row.orgId,
               attempts: row.attempts,
               error: errorMessage,
+              isNonRetriable,
             },
           },
         }).catch(() => {});
       }
 
-      if (throwOnError) {
+      if (throwOnError && !isNonRetriable) {
         throw error;
       }
     }

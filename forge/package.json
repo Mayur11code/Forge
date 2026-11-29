@@ -11,7 +11,8 @@
     "test:realdb": "jest --config jest.realdb.config.ts",
     "test:watch": "jest --watch",
     "test:rate-limit:live": "jest --config jest.live.config.ts src/tests/security/rate-limit.live.test.ts",
-    "seed:demo": "npx tsx prisma/seed.ts"
+    "seed:demo": "npx tsx prisma/seed.ts",
+    "worker:outbox": "npx tsx scripts/outbox-worker.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.83",

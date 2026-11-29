@@ -183,6 +183,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true, data: result }, { status: 200 });
       }
 
+      case "ANALYTICS_EVENT": {
+        return NextResponse.json({ success: true, message: "Analytics event accepted" }, { status: 200 });
+      }
+
       default: {
         // Never acknowledge work we did not do.
         //

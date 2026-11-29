@@ -114,7 +114,7 @@ export default function StepInspectorDrawer({
   return (
     <div
       data-testid="step-inspector-drawer"
-      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col border-l border-white/[0.08] bg-[#0c0c12]/98 shadow-[0_0_50px_rgba(0,0,0,0.8)] backdrop-blur-2xl transition-transform duration-300"
+      className="fixed top-16 bottom-0 right-0 z-50 flex w-full max-w-xl flex-col border-l border-white/[0.08] bg-[#0c0c12]/98 shadow-[0_0_50px_rgba(0,0,0,0.8)] backdrop-blur-2xl transition-transform duration-300"
     >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-white/[0.08] px-6 py-4">

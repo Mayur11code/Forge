@@ -35,6 +35,7 @@ import WorkflowEditorHeader from './WorkflowEditorHeader';
 import { WorkflowCanvasToolbar } from './WorkflowCanvasToolbar';
 import { SimulationRightPanel } from './SimulationRightPanel';
 import type { WorkflowSimulationResult } from '@/lib/workflow/execution/simulator';
+import { WorkflowAgentDrawer } from './WorkflowAgentDrawer';
 
 interface WorkflowCanvasProps {
   workflowId?: string;
@@ -62,10 +63,11 @@ function CanvasArea({
   initialPublishedVersionNumber = null,
   initialIsActive = false,
 }: WorkflowCanvasProps) {
+  const [currentWorkflowId, setCurrentWorkflowId] = useState<string | undefined>(workflowId);
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const [nodes, setNodes, onNodesChange] = useNodesState<AppNode>(initialNodes || []);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges || []);
-  const { screenToFlowPosition, getNodes } = useReactFlow();
+  const { screenToFlowPosition, getNodes, fitView } = useReactFlow();
 
   const [workflowName, setWorkflowName] = useState(initialName);
   const [workflowDescription, setWorkflowDescription] = useState<string | null>(
@@ -77,6 +79,10 @@ function CanvasArea({
   );
   const [isActive, setIsActive] = useState(initialIsActive);
 
+  useEffect(() => {
+    setCurrentWorkflowId(workflowId);
+  }, [workflowId]);
+
   // Selected node state lifted for reliable drawer sync
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
@@ -85,6 +91,9 @@ function CanvasArea({
   const [isPublishing, setIsPublishing] = useState(false);
   const [isTogglingActive, setIsTogglingActive] = useState(false);
   const [isCanvasLocked, setIsCanvasLocked] = useState(false);
+  const [isAiAssistantOpen, setIsAiAssistantOpen] = useState(
+    () => !workflowId && (!initialNodes || initialNodes.length === 0)
+  );
 
   // Unsaved baseline tracking
   const [savedBaseline, setSavedBaseline] = useState(() =>
@@ -114,6 +123,34 @@ function CanvasArea({
   const orgId = params.orgId as string;
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+
+  // Autonomous AI Workflow preview handler - renders generated DAG directly on canvas
+  const handleAiPreview = useCallback(
+    (
+      newNodes: AppNode[],
+      newEdges: AppEdge[],
+      name: string,
+      desc: string | null
+    ) => {
+      setNodes(newNodes);
+      setEdges(newEdges);
+      setWorkflowName(name);
+      if (desc !== null) setWorkflowDescription(desc);
+      setTimeout(() => {
+        fitView({ duration: 400, padding: 0.2 });
+      }, 50);
+    },
+    [setNodes, setEdges, fitView]
+  );
+
+  // Materialization handler - navigates to durable saved workflow
+  const handleAiMaterialized = useCallback(
+    (newWfId: string) => {
+      toast.success("Workflow materialized successfully");
+      router.push(`/org/${orgId}/workflows/${newWfId}`);
+    },
+    [orgId, router]
+  );
 
   // Realtime node data patcher: guarantees instant UI reflection & persistence sync
   const handleUpdateNodeData = useCallback(
@@ -296,6 +333,7 @@ function CanvasArea({
             nextDescription,
           );
           if (result.success) {
+            setCurrentWorkflowId(result.workflowId);
             toast.success('Workflow created.');
             router.push(`/org/${orgId}/workflows/${result.workflowId}`);
           } else {
@@ -356,6 +394,7 @@ function CanvasArea({
             return;
           }
           targetWfId = saveRes.workflowId;
+          setCurrentWorkflowId(saveRes.workflowId);
         } else if (hasUnsavedChanges) {
           const updateRes = await updateWorkflowState(
             orgId,
@@ -636,6 +675,8 @@ function CanvasArea({
           setSelectedNodeId(null);
           setIsSimulationOpen(true);
         }}
+        onToggleAiAssistant={() => setIsAiAssistantOpen((v) => !v)}
+        isAiAssistantOpen={isAiAssistantOpen}
       />
 
       {/* 2. Main Workspace Layout: Canvas on left, Inspector / Simulator docked on right */}
@@ -651,19 +692,47 @@ function CanvasArea({
           {/* Empty Canvas Watermark */}
           {nodes.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 select-none">
-              <div className="flex flex-col items-center gap-3 max-w-sm text-center p-6 rounded-2xl border border-white/[0.06] bg-[#0c0c14]/40 backdrop-blur-sm">
+              <div className="flex flex-col items-center gap-3 max-w-sm text-center p-6 rounded-2xl border border-white/[0.06] bg-[#0c0c14]/40 backdrop-blur-sm pointer-events-auto">
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.03] text-zinc-400">
                   <Workflow size={24} />
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm font-mono font-semibold text-zinc-200">DAG Workspace Ready</p>
                   <p className="text-xs font-mono text-zinc-500 leading-relaxed">
-                    Drag a Trigger blade from the floating toolbar to initiate your event-driven flow.
+                    Synthesize with AI Architect or drag blades from the floating toolbar.
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setIsAiAssistantOpen(true)}
+                  className="mt-1 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-mono text-xs font-bold transition-all shadow-[0_0_15px_rgba(255,255,255,0.15)] pointer-events-auto"
+                >
+                  <span className="font-bold text-[9px] px-1 py-0.5 rounded bg-zinc-950 text-white">
+                    F // AI
+                  </span>
+                  <span>Open AI Architect</span>
+                </button>
               </div>
             </div>
           )}
+
+          {/* Autonomous AI Workflow Architect Drawer */}
+          <WorkflowAgentDrawer
+            orgSlug={orgId}
+            workflowId={currentWorkflowId}
+            onWorkflowIdChange={(newId) => {
+              setCurrentWorkflowId(newId);
+              router.replace(`/org/${orgId}/workflows/${newId}`);
+            }}
+            isOpen={isAiAssistantOpen}
+            onClose={() => setIsAiAssistantOpen(false)}
+            onPreviewToCanvas={handleAiPreview}
+            onMaterialized={handleAiMaterialized}
+            currentNodes={nodes}
+            currentEdges={edges}
+            currentName={workflowName}
+            currentDescription={workflowDescription}
+          />
 
           <ReactFlow
             nodes={nodes}
