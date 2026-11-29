@@ -128,7 +128,7 @@ function ensureConnectedGraphWithTrigger(
       }))
     : incomingNodes;
 
-  const triggerId = `trig_${Date.now()}`;
+  const triggerId = 'trig_root';
   const triggerNode: AppNode = {
     id: triggerId,
     type: 'trigger',
@@ -144,7 +144,8 @@ function ensureConnectedGraphWithTrigger(
     (n) => n.type === 'action' && !incomingEdgeTargets.has(n.id)
   );
 
-  const triggerEdges: AppEdge[] = rootActionNodes.map((rootNode) => ({
+  const targets = rootActionNodes.length > 0 ? rootActionNodes : [shiftedActionNodes[0]];
+  const triggerEdges: AppEdge[] = targets.map((rootNode) => ({
     id: `e:${triggerId}->${rootNode.id}`,
     source: triggerId,
     target: rootNode.id,
@@ -170,8 +171,7 @@ function CanvasArea({
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const initialGraph = useMemo(() => {
     return ensureConnectedGraphWithTrigger(initialNodes || [], initialEdges || [], initialName, initialDescription);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [initialNodes, initialEdges, initialName, initialDescription]);
   const [nodes, setNodes, onNodesChange] = useNodesState<AppNode>(initialGraph.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<AppEdge>(initialGraph.edges);
   const { screenToFlowPosition, getNodes, fitView } = useReactFlow();
@@ -188,7 +188,24 @@ function CanvasArea({
 
   useEffect(() => {
     setCurrentWorkflowId(workflowId);
-  }, [workflowId]);
+    if (initialNodes && initialNodes.length > 0) {
+      const connected = ensureConnectedGraphWithTrigger(
+        initialNodes,
+        initialEdges || [],
+        initialName,
+        initialDescription,
+      );
+      setNodes(connected.nodes);
+      setEdges(connected.edges);
+      setWorkflowName(initialName);
+      if (initialDescription !== undefined) setWorkflowDescription(initialDescription);
+    } else if (!workflowId) {
+      setNodes([]);
+      setEdges([]);
+      setWorkflowName('Untitled workflow');
+      setWorkflowDescription(null);
+    }
+  }, [workflowId, initialNodes, initialEdges, initialName, initialDescription, setNodes, setEdges]);
 
   // Selected node state lifted for reliable drawer sync
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -836,6 +853,12 @@ function CanvasArea({
             onClose={() => setIsAiAssistantOpen(false)}
             onPreviewToCanvas={handleAiPreview}
             onMaterialized={handleAiMaterialized}
+            onClearCanvas={() => {
+              setNodes([]);
+              setEdges([]);
+              setWorkflowName('Untitled workflow');
+              setWorkflowDescription(null);
+            }}
             currentNodes={nodes}
             currentEdges={edges}
             currentName={workflowName}
@@ -934,7 +957,7 @@ export default function WorkflowBuilder(props: WorkflowCanvasProps) {
   return (
     <div className="flex h-full w-full overflow-hidden bg-[#07070a] relative">
       <ReactFlowProvider>
-        <CanvasArea {...props} />
+        <CanvasArea key={props.workflowId || 'new'} {...props} />
       </ReactFlowProvider>
     </div>
   );

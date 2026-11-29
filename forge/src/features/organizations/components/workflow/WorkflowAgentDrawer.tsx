@@ -38,6 +38,7 @@ export interface WorkflowAgentDrawerProps {
     description: string | null
   ) => void;
   onMaterialized?: (workflowId: string) => void;
+  onClearCanvas?: () => void;
   currentNodes?: AppNode[];
   currentEdges?: AppEdge[];
   currentName?: string;
@@ -146,12 +147,14 @@ export function WorkflowAgentDrawer({
   onClose,
   onPreviewToCanvas,
   onMaterialized,
+  onClearCanvas,
   currentNodes,
   currentEdges,
   currentName,
   currentDescription,
 }: WorkflowAgentDrawerProps) {
   const [prompt, setPrompt] = useState("");
+  const [overwriteCanvas, setOverwriteCanvas] = useState(true);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [view, setView] = useState<AgentSessionView | null>(null);
   const [isStarting, setIsStarting] = useState(false);
@@ -238,10 +241,18 @@ export function WorkflowAgentDrawer({
     // Strict rule: DO NOT sync or restore session when opening a new workflow (/workflows/new).
     // A new workflow MUST start completely clean.
     if (!workflowId) {
-      localStorage.removeItem(`forge_wf_agent_session_${orgSlug}_new`);
-      localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}_new`);
-      localStorage.removeItem(`forge_wf_agent_session_${orgSlug}`);
-      localStorage.removeItem(`forge_wf_agent_prompt_${orgSlug}`);
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (
+          k &&
+          (k.startsWith(`forge_wf_agent_session_${orgSlug}_new`) ||
+            k.startsWith(`forge_wf_agent_prompt_${orgSlug}_new`) ||
+            k === `forge_wf_agent_session_${orgSlug}` ||
+            k === `forge_wf_agent_prompt_${orgSlug}`)
+        ) {
+          localStorage.removeItem(k);
+        }
+      }
       setSessionId(null);
       setView(null);
       setPrompt("");
@@ -411,12 +422,18 @@ export function WorkflowAgentDrawer({
       }
     }
 
-    const canvasContext = formatCanvasContext(
-      currentNodes,
-      currentEdges,
-      currentName,
-      currentDescription
-    );
+    if (overwriteCanvas && onClearCanvas) {
+      onClearCanvas();
+    }
+
+    const canvasContext = !overwriteCanvas && currentNodes && currentNodes.length > 0
+      ? formatCanvasContext(
+          currentNodes,
+          currentEdges,
+          currentName,
+          currentDescription
+        )
+      : null;
 
     let message = trimmed;
     if (canvasContext) {
@@ -617,6 +634,9 @@ export function WorkflowAgentDrawer({
     setPrompt("");
     setClarificationAnswers({});
     setCriticalityDecisions({});
+    if (onClearCanvas) {
+      onClearCanvas();
+    }
   };
 
   const handleEditPrompt = () => {
@@ -688,23 +708,45 @@ export function WorkflowAgentDrawer({
           {/* 1. Prompt Input State */}
           {!sessionId && (
             <div className="space-y-3">
-              {/* Active Canvas Context Banner */}
+              {/* Active Canvas Context Banner & Overwrite Toggle */}
               {currentNodes && currentNodes.length > 0 && (
-                <div className="p-2.5 rounded-none border border-orange-500/25 bg-orange-500/[0.05] text-xs font-mono text-zinc-300 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-orange-400 animate-pulse" />
-                      <span className="text-orange-400 font-semibold text-[11px] tracking-wide">
-                        Canvas Context Active
-                      </span>
+                <div className="space-y-2">
+                  <div className="p-2.5 rounded-none border border-orange-500/25 bg-orange-500/[0.05] text-xs font-mono text-zinc-300 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 rounded-full bg-orange-400 animate-pulse" />
+                        <span className="text-orange-400 font-semibold text-[11px] tracking-wide">
+                          Canvas Has {currentNodes.length} Node{currentNodes.length === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                      {onClearCanvas && (
+                        <button
+                          type="button"
+                          onClick={() => onClearCanvas()}
+                          className="text-[10px] font-mono text-rose-400 hover:text-rose-300 transition-colors uppercase tracking-wider"
+                        >
+                          Clear Canvas
+                        </button>
+                      )}
                     </div>
-                    <span className="text-[10px] text-zinc-400 font-mono">
-                      {currentNodes.length} node{currentNodes.length === 1 ? "" : "s"} attached
-                    </span>
+                    <p className="text-[11px] font-sans text-zinc-400 leading-normal">
+                      {overwriteCanvas
+                        ? "New workflow will replace current canvas configuration."
+                        : "The agent will incorporate existing nodes and build additional branches."}
+                    </p>
                   </div>
-                  <p className="text-[11px] font-sans text-zinc-400 leading-normal">
-                    The agent will receive your current canvas topology to extend or branch from existing steps.
-                  </p>
+
+                  <label className="flex items-center gap-2 cursor-pointer select-none px-1">
+                    <input
+                      type="checkbox"
+                      checked={overwriteCanvas}
+                      onChange={(e) => setOverwriteCanvas(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded-none border-white/20 bg-black/60 text-orange-500 focus:ring-0 cursor-pointer"
+                    />
+                    <span className="text-xs font-mono text-zinc-300">
+                      Overwrite current canvas configuration
+                    </span>
+                  </label>
                 </div>
               )}
 
@@ -765,19 +807,14 @@ export function WorkflowAgentDrawer({
           {sessionId && view?.status === "RUNNING" && !view.clarification && !view.pendingProposal && (
             <div className="p-4 rounded-none border border-orange-500/20 bg-orange-500/[0.02] space-y-3">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-orange-400 animate-ping" />
-                  <span className="text-xs font-mono font-semibold text-zinc-100">
+                <div className="flex items-center gap-2.5">
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-orange-500" />
+                  </span>
+                  <span className="text-xs font-mono font-semibold text-orange-200">
                     {liveStatusMessage}
                   </span>
-                </div>
-                <div className="flex items-center gap-1.5 text-[9px] font-mono text-zinc-500">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isPusherConnected ? "bg-orange-400" : "bg-amber-400"
-                    }`}
-                  />
-                  <span>{isPusherConnected ? "LIVE PUSHER" : "DURABLE SYNC"}</span>
                 </div>
               </div>
 
