@@ -162,31 +162,31 @@ export default function ApiKeyManagementCard({
     switch (status) {
       case "ACTIVE":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-mono font-medium text-emerald-400 border border-emerald-500/20">
-            <CheckCircle2 className="h-3 w-3 text-emerald-400" /> Active & Verified
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[10px] font-mono font-medium text-zinc-200 border border-white/[0.12] tracking-wider uppercase">
+            <CheckCircle2 className="h-3 w-3 text-zinc-300" /> Active & Verified
           </span>
         );
       case "PENDING_VALIDATION":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-mono font-medium text-amber-400 border border-amber-500/20">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-mono font-medium text-amber-300 border border-amber-500/20 tracking-wider uppercase">
             <Clock className="h-3 w-3" /> Validating
           </span>
         );
       case "INVALID":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-mono font-medium text-rose-400 border border-rose-500/20">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-mono font-medium text-rose-300 border border-rose-500/20 tracking-wider uppercase">
             <XCircle className="h-3 w-3" /> Invalid Key
           </span>
         );
       case "REVOKED":
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-800 px-2.5 py-0.5 text-[11px] font-mono font-medium text-zinc-400 border border-zinc-700">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-mono font-medium text-zinc-400 border border-zinc-800 tracking-wider uppercase">
             <Ban className="h-3 w-3" /> Revoked
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[11px] font-mono font-medium text-zinc-500 border border-zinc-800">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900/80 px-2.5 py-0.5 text-[10px] font-mono font-medium text-zinc-400 border border-zinc-800/80 tracking-wider uppercase">
             Not Configured (BYOK Required)
           </span>
         );
@@ -209,30 +209,30 @@ export default function ApiKeyManagementCard({
       <div className="p-6 transition-colors hover:bg-white/[0.01]">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="flex items-start gap-3.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-900 border border-white/[0.08] text-cyan-400 shadow-sm mt-0.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 border border-white/[0.08] text-zinc-300 shadow-sm mt-0.5">
               {icon}
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-zinc-100">{title}</h3>
-              <p className="text-xs text-zinc-400 mt-1 leading-relaxed max-w-xl">{description}</p>
+              <h3 className="text-sm font-medium tracking-tight text-white">{title}</h3>
+              <p className="text-xs text-zinc-400 mt-1 font-light leading-relaxed max-w-xl">{description}</p>
             </div>
           </div>
           <div className="shrink-0">{renderStatusBadge(cred?.status ?? "NOT_CONFIGURED")}</div>
         </div>
 
         {cred ? (
-          <div className="mt-4 rounded-lg bg-zinc-900/40 border border-zinc-800 p-4">
+          <div className="mt-4 rounded-xl bg-zinc-900/30 border border-white/[0.06] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
               <div className="flex items-center gap-2.5">
-                <span className="text-zinc-200 font-semibold tracking-wider">
+                <span className="text-zinc-200 font-medium tracking-widest">
                   ••••••••••••{cred.last4}
                 </span>
-                <span className="text-zinc-600">|</span>
+                <span className="text-zinc-700">|</span>
                 <span className="text-zinc-400">Version: v{cred.keyVersion}</span>
                 {cred.lastValidatedAt && (
                   <>
-                    <span className="text-zinc-600">|</span>
-                    <span className="text-zinc-500">
+                    <span className="text-zinc-700">|</span>
+                    <span className="text-zinc-500 font-light">
                       Validated: {new Date(cred.lastValidatedAt).toLocaleDateString()}
                     </span>
                   </>
@@ -246,7 +246,7 @@ export default function ApiKeyManagementCard({
                       type="button"
                       onClick={() => handleRevokeKey(purpose)}
                       disabled={isSlotBusy}
-                      className="inline-flex items-center gap-1.5 text-amber-400 hover:text-amber-300 font-medium text-xs transition-colors disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-amber-300 font-medium text-xs transition-colors disabled:opacity-50"
                     >
                       <Ban className="h-3.5 w-3.5" /> Revoke
                     </button>
@@ -255,7 +255,7 @@ export default function ApiKeyManagementCard({
                     type="button"
                     onClick={() => handleDeleteKey(purpose)}
                     disabled={isSlotBusy}
-                    className="inline-flex items-center gap-1.5 text-rose-400 hover:text-rose-300 font-medium text-xs transition-colors disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-rose-400 font-medium text-xs transition-colors disabled:opacity-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Remove
                   </button>
@@ -264,9 +264,9 @@ export default function ApiKeyManagementCard({
             </div>
           </div>
         ) : (
-          <div className="mt-3.5 flex items-center gap-2 text-xs font-mono text-zinc-500 bg-zinc-900/30 border border-zinc-800/60 px-3 py-2 rounded-lg">
+          <div className="mt-3.5 flex items-center gap-2 text-xs font-mono text-zinc-400 bg-zinc-900/30 border border-white/[0.06] px-3.5 py-2.5 rounded-xl">
             <Info className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-            <span>No organization credential in vault. Enter your Gemini API key below to unlock AI assistant & agent runs.</span>
+            <span className="font-light">No organization credential in vault. Enter your Gemini API key below to unlock AI assistant & agent runs.</span>
           </div>
         )}
 
@@ -274,7 +274,7 @@ export default function ApiKeyManagementCard({
           <div className="mt-4 pt-3 border-t border-white/[0.04]">
             <label
               htmlFor={`input-${purpose}`}
-              className="block text-xs font-medium text-zinc-300 mb-1.5 font-mono"
+              className="block text-[11px] font-medium text-zinc-300 mb-1.5 font-mono uppercase tracking-wider"
             >
               {cred ? `Replace ${title} (Zero-Downtime Hot Swap)` : `Add ${title}`}
             </label>
@@ -286,13 +286,13 @@ export default function ApiKeyManagementCard({
                 onChange={(e) => setValue(e.target.value)}
                 placeholder={placeholder}
                 disabled={isSlotBusy}
-                className="flex-1 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-cyan-500/70 focus:outline-none focus:ring-1 focus:ring-cyan-500/30 disabled:bg-zinc-900/30 transition-all"
+                className="flex-1 rounded-xl border border-white/[0.08] bg-zinc-900/40 px-3.5 py-2.5 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400/20 disabled:bg-zinc-900/20 transition-all"
               />
               <button
                 type="button"
                 onClick={() => handleSaveKey(purpose)}
                 disabled={isSlotBusy || !value.trim()}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-mono px-4 py-2 text-xs font-semibold tracking-wide disabled:opacity-40 transition-all shadow-[0_0_20px_rgba(6,182,212,0.35)] shrink-0 active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 font-mono px-4 py-2 text-xs font-medium tracking-tight disabled:opacity-40 transition-all shadow-[0_0_20px_rgba(255,255,255,0.12)] shrink-0 active:scale-[0.98]"
               >
                 {isSlotBusy ? (
                   <>
@@ -304,7 +304,7 @@ export default function ApiKeyManagementCard({
                 )}
               </button>
             </div>
-            <p className="mt-2 text-[11px] text-zinc-500 font-mono">
+            <p className="mt-2 text-[11px] text-zinc-500 font-mono font-light">
               Keys are tested against Google Gemini live before activation. If validation fails, your current active key is never disrupted.
             </p>
           </div>
@@ -314,35 +314,38 @@ export default function ApiKeyManagementCard({
   };
 
   return (
-    <div className="w-full max-w-4xl overflow-hidden rounded-xl border border-white/[0.08] bg-zinc-950/70 backdrop-blur-xl shadow-2xl mt-6">
+    <div className="w-full max-w-4xl overflow-hidden rounded-2xl border border-white/[0.08] bg-[#09090b]/80 backdrop-blur-2xl shadow-2xl mt-8">
+      {/* Subtle Top Monochrome Hairline Accent */}
+      <div className="h-[1px] w-full bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+
       {/* Vault Header */}
-      <div className="border-b border-white/[0.08] bg-zinc-900/40 p-6">
+      <div className="border-b border-white/[0.06] bg-zinc-900/30 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-900 border border-white/[0.08] text-cyan-400">
-              <Key className="h-5 w-5" />
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 border border-white/[0.08] text-zinc-300">
+              <Key className="h-4 w-4 text-zinc-300" />
             </div>
             <div>
-              <h2 className="text-base font-semibold tracking-tight text-zinc-100">
+              <h2 className="text-base font-light tracking-tight text-white">
                 Cryptographic AI Credential Vault (BYOK)
               </h2>
-              <p className="mt-0.5 text-xs text-zinc-400">
+              <p className="mt-0.5 text-xs text-zinc-400 font-light">
                 Tenant-scoped Google Gemini credentials for private agent loops, workflow tasks, and vector embeddings.
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 px-3 py-1 text-[11px] font-mono font-medium text-cyan-400">
-            <ShieldCheck className="h-3.5 w-3.5" /> AES-256-GCM Envelope Encryption
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/[0.1] px-3 py-1 text-[10px] font-mono font-medium tracking-widest text-zinc-300 uppercase">
+            <ShieldCheck className="h-3.5 w-3.5 text-zinc-300" /> AES-256-GCM Envelope Encryption
           </span>
         </div>
 
         {/* Informative Guidance Banner */}
-        <div className="mt-4 rounded-lg bg-zinc-900/60 border border-white/[0.06] p-3.5 text-xs text-zinc-300 space-y-1.5">
-          <div className="flex items-center gap-2 font-medium text-zinc-100 font-mono">
-            <Info className="h-4 w-4 text-cyan-400 shrink-0" />
+        <div className="mt-4 rounded-xl bg-zinc-900/30 border border-white/[0.06] p-4 text-xs text-zinc-300 space-y-1.5">
+          <div className="flex items-center gap-2 font-medium text-zinc-200 font-mono tracking-wide">
+            <Info className="h-4 w-4 text-zinc-400 shrink-0" />
             <span>Multi-Tenant AI Entitlement Architecture</span>
           </div>
-          <p className="text-zinc-400 leading-relaxed pl-6">
+          <p className="text-zinc-400 font-light leading-relaxed pl-6">
             Forge requires either an active subscription or a configured BYOK generation key to chat with the AI assistant. 
             Keys are encrypted using hardware-backed AES-256-GCM before database write and never leave your tenant security boundary.
           </p>
@@ -351,7 +354,7 @@ export default function ApiKeyManagementCard({
               href="https://aistudio.google.com/app/apikey"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-mono text-cyan-400 hover:text-cyan-300 underline"
+              className="inline-flex items-center gap-1 text-[11px] font-mono text-zinc-300 hover:text-white underline"
             >
               <span>Get a free Gemini API key from Google AI Studio</span>
               <ExternalLink className="w-3 h-3" />
@@ -360,8 +363,8 @@ export default function ApiKeyManagementCard({
         </div>
 
         {!isAdmin && (
-          <div className="mt-4 flex items-center gap-2 rounded-lg bg-amber-950/40 border border-amber-500/20 p-3 text-xs text-amber-300">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+          <div className="mt-4 flex items-center gap-2 rounded-xl bg-zinc-900/60 border border-white/[0.08] p-3 text-xs text-zinc-300">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-zinc-400" />
             <span>Only organization administrators have authority to add or revoke cryptographic credentials.</span>
           </div>
         )}
@@ -382,12 +385,12 @@ export default function ApiKeyManagementCard({
       )}
 
       {/* Slots */}
-      <div className="divide-y divide-white/[0.06]">
+      <div className="divide-y divide-white/[0.05]">
         {renderSlot(
           CredentialPurpose.GENERATION,
           "Text Generation & Agent Loop Key",
           "Powers the AI chat assistant, autonomous tool execution, workflow graph synthesis, and triage categorization with Gemini 2.5 Flash / Pro models.",
-          <Sparkles className="h-5 w-5 text-cyan-400" />,
+          <Sparkles className="h-4 w-4 text-zinc-300" />,
           generationKeyInput,
           setGenerationKeyInput,
           "AIzaSy..."
@@ -397,7 +400,7 @@ export default function ApiKeyManagementCard({
           CredentialPurpose.EMBEDDING,
           "Vector Embedding & Semantic Search Key",
           "Used for document chunking, task embeddings, semantic cache lookups, and pinecone vector indexing with text-embedding-004.",
-          <Database className="h-5 w-5 text-indigo-400" />,
+          <Database className="h-4 w-4 text-zinc-300" />,
           embeddingKeyInput,
           setEmbeddingKeyInput,
           "AIzaSy..."
