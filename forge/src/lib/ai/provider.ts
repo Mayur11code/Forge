@@ -9,12 +9,18 @@ import {
 type LanguageModel = ReturnType<GoogleGenerativeAIProvider>;
 type EmbeddingModel = ReturnType<GoogleGenerativeAIProvider["embeddingModel"]>;
 
+const GEMINI_UPSTREAM_FALLBACK_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+  "gemini-1.5-flash",
+  "gemini-1.5-pro",
+];
+
 function wrapLanguageModel(
   primaryModel: LanguageModel,
-  fallbackModel?: LanguageModel | null
+  fallbackModel?: LanguageModel | null,
+  provider?: GoogleGenerativeAIProvider | null,
 ): LanguageModel {
-  if (!fallbackModel) return primaryModel;
-
   const wrapped = Object.create(primaryModel) as LanguageModel;
 
   wrapped.doGenerate = async function (
@@ -23,7 +29,7 @@ function wrapLanguageModel(
     try {
       return await primaryModel.doGenerate(options);
     } catch (err) {
-      if (isGeminiAuthenticationError(err)) {
+      if (fallbackModel && isGeminiAuthenticationError(err)) {
         logCredentialFailover({
           provider: "gemini",
           subsystem: "ai",
@@ -34,6 +40,24 @@ function wrapLanguageModel(
         });
         return await fallbackModel.doGenerate(options);
       }
+
+      // Upstream Model Fallback Chain (e.g. 404 model not found, 429 quota/rate limit, 503)
+      if (provider) {
+        const primaryModelId = (primaryModel as { modelId?: string }).modelId;
+        for (const candidateId of GEMINI_UPSTREAM_FALLBACK_MODELS) {
+          if (candidateId === primaryModelId) continue;
+          try {
+            console.warn(
+              `[AI_FALLBACK] Primary model '${primaryModelId}' failed (${err instanceof Error ? err.message : String(err)}). Retrying with fallback model '${candidateId}'...`
+            );
+            const candidateModel = provider(candidateId);
+            return await candidateModel.doGenerate(options);
+          } catch (candErr) {
+            console.warn(`[AI_FALLBACK] Fallback model '${candidateId}' failed:`, candErr instanceof Error ? candErr.message : String(candErr));
+          }
+        }
+      }
+
       throw err;
     }
   };
@@ -44,7 +68,7 @@ function wrapLanguageModel(
     try {
       return await primaryModel.doStream(options);
     } catch (err) {
-      if (isGeminiAuthenticationError(err)) {
+      if (fallbackModel && isGeminiAuthenticationError(err)) {
         logCredentialFailover({
           provider: "gemini",
           subsystem: "ai",
@@ -55,6 +79,24 @@ function wrapLanguageModel(
         });
         return await fallbackModel.doStream(options);
       }
+
+      // Upstream Model Fallback Chain for streaming
+      if (provider) {
+        const primaryModelId = (primaryModel as { modelId?: string }).modelId;
+        for (const candidateId of GEMINI_UPSTREAM_FALLBACK_MODELS) {
+          if (candidateId === primaryModelId) continue;
+          try {
+            console.warn(
+              `[AI_FALLBACK] Primary stream model '${primaryModelId}' failed (${err instanceof Error ? err.message : String(err)}). Retrying with fallback model '${candidateId}'...`
+            );
+            const candidateModel = provider(candidateId);
+            return await candidateModel.doStream(options);
+          } catch (candErr) {
+            console.warn(`[AI_FALLBACK] Fallback stream model '${candidateId}' failed:`, candErr instanceof Error ? candErr.message : String(candErr));
+          }
+        }
+      }
+
       throw err;
     }
   };
@@ -98,16 +140,12 @@ function createDualKeyProvider(
   primaryProvider: GoogleGenerativeAIProvider,
   fallbackProvider: GoogleGenerativeAIProvider | null
 ): GoogleGenerativeAIProvider {
-  if (!fallbackProvider) {
-    return primaryProvider;
-  }
-
   const providerFn = ((
     modelId: Parameters<GoogleGenerativeAIProvider>[0]
   ) => {
     const primaryModel = primaryProvider(modelId);
-    const fallbackModel = fallbackProvider(modelId);
-    return wrapLanguageModel(primaryModel, fallbackModel);
+    const fallbackModel = fallbackProvider ? fallbackProvider(modelId) : null;
+    return wrapLanguageModel(primaryModel, fallbackModel, primaryProvider);
   }) as GoogleGenerativeAIProvider;
 
   return new Proxy(providerFn, {
@@ -117,8 +155,8 @@ function createDualKeyProvider(
           modelId: Parameters<GoogleGenerativeAIProvider["languageModel"]>[0]
         ) => {
           const primaryModel = primaryProvider.languageModel(modelId);
-          const fallbackModel = fallbackProvider.languageModel(modelId);
-          return wrapLanguageModel(primaryModel, fallbackModel);
+          const fallbackModel = fallbackProvider ? fallbackProvider.languageModel(modelId) : null;
+          return wrapLanguageModel(primaryModel, fallbackModel, primaryProvider);
         };
       }
       if (prop === "embeddingModel" || prop === "textEmbeddingModel") {
@@ -126,7 +164,7 @@ function createDualKeyProvider(
           modelId: Parameters<GoogleGenerativeAIProvider["embeddingModel"]>[0]
         ) => {
           const primaryModel = primaryProvider.embeddingModel(modelId);
-          const fallbackModel = fallbackProvider.embeddingModel(modelId);
+          const fallbackModel = fallbackProvider ? fallbackProvider.embeddingModel(modelId) : null;
           return wrapEmbeddingModel(primaryModel, fallbackModel);
         };
       }
