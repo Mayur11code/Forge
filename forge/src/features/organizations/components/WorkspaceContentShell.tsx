@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { OrgSwitcher, type OrgSummary } from "./OrgSwitcher";
 import { NotificationPopover } from "@/features/notifications/components/NotificationPopover";
-import { Search, X, Command, ArrowRight, Sparkles, CheckSquare, Workflow, Activity, Shield } from "lucide-react";
+import { Search, X, Command, ArrowRight, CheckSquare, Workflow, Activity, Shield } from "lucide-react";
 import { useDebouncedCallback } from "use-debounce";
 
 interface WorkspaceContentShellProps {
@@ -27,12 +27,14 @@ export function WorkspaceContentShell({
 
   const currentQuery = searchParams.get("query") || "";
   const [searchTerm, setSearchTerm] = useState(currentQuery);
+  const [prevQuery, setPrevQuery] = useState(currentQuery);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setSearchTerm(searchParams.get("query") || "");
-  }, [searchParams]);
+  if (prevQuery !== currentQuery) {
+    setPrevQuery(currentQuery);
+    setSearchTerm(currentQuery);
+  }
 
   // Derive current route section title
   const getSectionTitle = () => {

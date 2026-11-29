@@ -118,7 +118,7 @@ export default async function StatsSection({
           <div>
             <div className="flex items-center justify-between mb-4">
               <span className="text-[10px] font-mono tracking-wider text-zinc-500 uppercase">
-                // 01 EXEC
+                {"// 01 EXEC"}
               </span>
               <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5">
                 {workflowSuccessRate}% ok
@@ -148,7 +148,7 @@ export default async function StatsSection({
           <div>
             <div className="flex items-center justify-between mb-4">
               <span className="text-[10px] font-mono tracking-wider text-zinc-500 uppercase">
-                // 02 TASKS
+                {"// 02 TASKS"}
               </span>
               <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-300 bg-zinc-800/80 border border-zinc-700 px-2 py-0.5">
                 {taskCompletionRate}% done
@@ -178,7 +178,7 @@ export default async function StatsSection({
           <div>
             <div className="flex items-center justify-between mb-4">
               <span className="text-[10px] font-mono tracking-wider text-zinc-500 uppercase">
-                // 03 QUEUE
+                {"// 03 QUEUE"}
               </span>
               <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 bg-zinc-800/80 border border-zinc-700 px-2 py-0.5">
                 {totalMembers} seats

@@ -1,15 +1,13 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   X,
   Sparkles,
-  ArrowRight,
   Check,
   AlertCircle,
   Loader2,
   HelpCircle,
-  Layers,
   CheckCircle2,
   RefreshCw,
   Maximize2,
@@ -155,7 +153,6 @@ export function WorkflowAgentDrawer({
   const [isSubmittingClarification, setIsSubmittingClarification] = useState(false);
   const [clarificationAnswers, setClarificationAnswers] = useState<Record<string, string>>({});
   const [criticalityDecisions, setCriticalityDecisions] = useState<Record<string, boolean>>({});
-  const [isSubmittingCriticality, setIsSubmittingCriticality] = useState(false);
   const [isMaterializing, setIsMaterializing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [liveStatusMessage, setLiveStatusMessage] = useState<string>("Synthesizing workflow topology...");
@@ -463,39 +460,6 @@ export function WorkflowAgentDrawer({
     });
   };
 
-  // Submit Criticality Decisions to Server
-  const handleSubmitCriticality = async () => {
-    if (!sessionId || !view?.pendingProposal || isSubmittingCriticality) return;
-
-    setIsSubmittingCriticality(true);
-    setError(null);
-
-    try {
-      const res = await fetch(`/api/agent/session/${sessionId}/criticality`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          interactionId: view.pendingProposal.interactionId,
-          decisions: criticalityDecisions,
-        }),
-      });
-
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to record criticality decisions.");
-      }
-
-      const updated = await fetch(`/api/agent/session/${sessionId}`).then((r) =>
-        r.json()
-      );
-      setView(updated);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Criticality submission failed.");
-    } finally {
-      setIsSubmittingCriticality(false);
-    }
-  };
-
   // Approve & Materialize Workflow into Database
   const handleApproveAndMaterialize = async () => {
     if (!sessionId || !view?.pendingProposal || isMaterializing) return;
@@ -504,7 +468,19 @@ export function WorkflowAgentDrawer({
     setError(null);
 
     try {
-      // 1. Approve proposal
+      // 1. Submit criticality decisions if modified
+      if (Object.keys(criticalityDecisions).length > 0) {
+        await fetch(`/api/agent/session/${sessionId}/criticality`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            interactionId: view.pendingProposal.interactionId,
+            decisions: criticalityDecisions,
+          }),
+        }).catch(() => {});
+      }
+
+      // 2. Approve proposal
       const approveRes = await fetch(
         `/api/agent/session/${sessionId}/proposal-approval`,
         {

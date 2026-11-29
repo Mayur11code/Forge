@@ -69,11 +69,9 @@ import {
   drainWorkflowOutbox,
   type WorkflowOutboxTx,
 } from "@/lib/workflow/execution/outbox";
-import { advanceWorkflow } from "@/lib/workflow/execution/evaluator";
 import { sweepStaleWorkflowRuns } from "@/lib/workflow/maintenance";
 import { claimCompensationAttempt } from "@/lib/workflow/execution/compensation-claim";
 import {
-  prismaDouble,
   resetStore,
   restoreWorkflowDouble,
   store,
@@ -428,7 +426,7 @@ describe("F-04: Transactional Workflow Outbox Unit Test Suite", () => {
         stepRunId: "sr_poison",
         stepId: "step_poison",
         eventType: "EXECUTE_WORKFLOW_NODE",
-        payload: { test: true } as unknown as any,
+        payload: { test: true } as unknown as Record<string, unknown>,
         dedupeKey: `${RUN_ID}:sr_poison:EXECUTE:gen-1`,
         status: "PENDING",
         attempts: 0,
