@@ -54,8 +54,9 @@ export function CustomCursor() {
       }
 
       // Update 0-latency precision center dot locked to exact cursor tip
+      const dotScale = isHoveringRef.current ? 1.25 : 1.0;
       if (dotRef.current) {
-        dotRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
+        dotRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%) scale(${dotScale})`;
       }
 
       // Interactive element detection across page
@@ -87,6 +88,10 @@ export function CustomCursor() {
           if (containerRef.current) {
             containerRef.current.dataset.hover = interactive ? "true" : "false";
           }
+          if (dotRef.current) {
+            const scale = interactive ? 1.25 : 1.0;
+            dotRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%) scale(${scale})`;
+          }
         }
       }
     };
@@ -96,12 +101,20 @@ export function CustomCursor() {
       if (containerRef.current) {
         containerRef.current.dataset.clicking = "true";
       }
+      if (dotRef.current) {
+        const scale = isHoveringRef.current ? 0.9 : 0.8;
+        dotRef.current.style.transform = `translate3d(${mousePos.current.x}px, ${mousePos.current.y}px, 0) translate(-50%, -50%) scale(${scale})`;
+      }
     };
 
     const handleMouseUp = () => {
       isClickingRef.current = false;
       if (containerRef.current) {
         containerRef.current.dataset.clicking = "false";
+      }
+      if (dotRef.current) {
+        const scale = isHoveringRef.current ? 1.25 : 1.0;
+        dotRef.current.style.transform = `translate3d(${mousePos.current.x}px, ${mousePos.current.y}px, 0) translate(-50%, -50%) scale(${scale})`;
       }
     };
 
@@ -209,7 +222,7 @@ export function CustomCursor() {
       {/* 1. Precision Center Dot (0-latency hardware cursor alignment) */}
       <div
         ref={dotRef}
-        className="fixed top-0 left-0 w-1.5 h-1.5 rounded-full bg-white will-change-transform group-data-[hover=true]:scale-125 group-data-[hover=true]:shadow-[0_0_8px_rgba(255,255,255,0.9)] group-data-[text=true]:bg-cyan-400 group-data-[text=true]:shadow-[0_0_8px_rgba(34,211,238,0.8)] transition-all duration-150 ease-out"
+        className="fixed top-0 left-0 w-1.5 h-1.5 rounded-full bg-white will-change-transform group-data-[hover=true]:shadow-[0_0_8px_rgba(255,255,255,0.9)] group-data-[text=true]:bg-cyan-400 group-data-[text=true]:shadow-[0_0_8px_rgba(34,211,238,0.8)] transition-[background-color,box-shadow,opacity] duration-150 ease-out"
         style={{ transformOrigin: "center center" }}
       />
 
