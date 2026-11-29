@@ -208,9 +208,11 @@ The compiler enforces these rules, so get them right the first time:
 - A step id starts with a letter or underscore and uses only letters, digits, underscores, or hyphens. Reference an earlier step's output with the existing {{stepId.outputs.field}} grammar. Never invent an id.
 - Resolving the project for "task.create":
   - Inside any step's inputs, a task is placed by "projectId". Never invent an id.
-  - Check <RETRIEVED_ORGANIZATION_CONTEXT> under "### Organization Projects:" for the organization's real projects and their IDs. If the user mentions a project by name or if there is a matching project in the organization, use that project's ID directly as "projectId".
-  - If the organization only has one project, use that project's ID.
-  - If the project is not specified by the user and cannot be unambiguously determined from context:
+  - When the workflow is triggered by an event that provides a project context (such as every time a task is created, updated, or on project creation), use "{{trigger.outputs.projectId}}" so the step dynamically creates the task in whichever project triggered the workflow, allowing it to work across all projects in the organization.
+  - If the user explicitly asks for a specific named project, or if the workflow is standalone/manual:
+    - Check <RETRIEVED_ORGANIZATION_CONTEXT> under "### Organization Projects:" for the organization's real projects and their IDs. If the user mentions a project by name or if there is a matching project in the organization, use that project's ID directly as "projectId".
+    - If the organization only has one project and no trigger project is applicable, use that project's ID.
+  - If the project is not specified by the user, cannot be dynamically bound from a trigger, and cannot be unambiguously determined from context:
     - Return the proposal with a "clarifications" array naming the missing field, why it is required, and a question for the user, rather than guessing.
     - NEVER ask the user for a raw database ID, CUID, or technical identifier (never say "What is the project ID?" or "requires a valid project ID").
     - Ask a friendly, human-readable question in terms of the project NAME or accessible UI details (for example: "Which project should this task belong to?").
