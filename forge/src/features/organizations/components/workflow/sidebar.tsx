@@ -77,49 +77,49 @@ export default function Sidebar({
       </div>
 
       <div className="space-y-3">
-        {/* Sleek Dark Trigger Blade */}
+        {/* Sleek Amber Trigger Blade */}
         <div
-          className="group relative flex cursor-grab flex-col gap-2 rounded-xl border border-white/[0.1] bg-zinc-950/60 p-3.5 transition-all duration-300 hover:border-white/30 hover:bg-white/[0.04] active:cursor-grabbing shadow-sm"
+          className="group relative flex cursor-grab flex-col gap-2 rounded-xl border border-amber-500/25 bg-amber-950/20 p-3.5 transition-all duration-300 hover:border-amber-500/50 hover:bg-amber-500/[0.08] active:cursor-grabbing shadow-[0_4px_20px_rgba(245,158,11,0.08)]"
           onDragStart={(event) => onDragStart(event, 'trigger')}
           draggable
         >
           <div className="flex items-center justify-between">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.06] text-zinc-200 group-hover:scale-105 transition-transform">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/15 text-amber-300 group-hover:scale-105 transition-transform shadow-[0_0_10px_rgba(245,158,11,0.2)]">
               <Zap size={16} fill="currentColor" />
             </div>
-            <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-zinc-300 bg-white/[0.06] border border-white/[0.12] px-1.5 py-0.5 rounded">
+            <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-amber-300 bg-amber-500/10 border border-amber-500/25 px-1.5 py-0.5 rounded">
               [ TRG 01 ]
             </span>
           </div>
           <div>
-            <span className="text-sm font-semibold text-zinc-200 group-hover:text-white transition-colors block">
+            <span className="text-sm font-semibold text-zinc-100 group-hover:text-amber-200 transition-colors block">
               Add Trigger
             </span>
-            <span className="text-[11px] text-zinc-500 group-hover:text-zinc-400 transition-colors block">
+            <span className="text-[11px] text-zinc-400 group-hover:text-zinc-300 transition-colors block">
               Listen to CDC domain outbox stream
             </span>
           </div>
         </div>
 
-        {/* Sleek Dark Action Blade */}
+        {/* Sleek Indigo Action Blade */}
         <div
-          className="group relative flex cursor-grab flex-col gap-2 rounded-xl border border-white/[0.1] bg-zinc-950/60 p-3.5 transition-all duration-300 hover:border-white/30 hover:bg-white/[0.04] active:cursor-grabbing shadow-sm"
+          className="group relative flex cursor-grab flex-col gap-2 rounded-xl border border-indigo-500/25 bg-indigo-950/20 p-3.5 transition-all duration-300 hover:border-indigo-500/50 hover:bg-indigo-500/[0.08] active:cursor-grabbing shadow-[0_4px_20px_rgba(99,102,241,0.08)]"
           onDragStart={(event) => onDragStart(event, 'action')}
           draggable
         >
           <div className="flex items-center justify-between">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.06] text-zinc-200 group-hover:scale-105 transition-transform">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-500/30 bg-indigo-500/15 text-indigo-300 group-hover:scale-105 transition-transform shadow-[0_0_10px_rgba(99,102,241,0.2)]">
               <Settings2 size={16} />
             </div>
-            <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-zinc-300 bg-white/[0.06] border border-white/[0.12] px-1.5 py-0.5 rounded">
+            <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-indigo-300 bg-indigo-500/10 border border-indigo-500/25 px-1.5 py-0.5 rounded">
               [ ACT 02 ]
             </span>
           </div>
           <div>
-            <span className="text-sm font-semibold text-zinc-200 group-hover:text-white transition-colors block">
+            <span className="text-sm font-semibold text-zinc-100 group-hover:text-indigo-200 transition-colors block">
               Add Action
             </span>
-            <span className="text-[11px] text-zinc-500 group-hover:text-zinc-400 transition-colors block">
+            <span className="text-[11px] text-zinc-400 group-hover:text-zinc-300 transition-colors block">
               Atomic transactional compute blade
             </span>
           </div>

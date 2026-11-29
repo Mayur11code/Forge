@@ -201,7 +201,7 @@ export function NotificationPopover({ orgId }: NotificationPopoverProps) {
 
       {/* Popover Feed */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-zinc-950 border border-zinc-800 shadow-2xl overflow-hidden z-[110] flex flex-col max-h-[80vh] animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-zinc-950 border border-zinc-800 shadow-2xl overflow-hidden z-[110] flex flex-col max-h-[calc(100vh-5rem)] animate-in fade-in slide-in-from-top-2 duration-200">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800/80 bg-zinc-900/40">
             <div className="flex items-center gap-2">

@@ -35,7 +35,7 @@ export default function TriggerNode({ id, data, selected, isConnectable }: NodeP
     : hasWarning
     ? 'border-amber-500/80 shadow-[0_0_25px_rgba(245,158,11,0.25),inset_0_1px_0_rgba(245,158,11,0.2)] ring-1 ring-amber-500/40'
     : selected 
-    ? 'border-white text-white shadow-[0_0_30px_rgba(245,158,11,0.25),inset_0_1px_0_rgba(255,255,255,0.4)] ring-1 ring-white/50' 
+    ? 'border-amber-400 text-amber-200 shadow-[0_0_30px_rgba(245,158,11,0.35),inset_0_1px_0_rgba(245,158,11,0.4)] ring-1 ring-amber-400/60' 
     : 'border-amber-500/25 hover:border-amber-500/40 shadow-[0_20px_45px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.18)]';
 
   // Fetch blueprint to see what variables this trigger outputs
@@ -70,7 +70,7 @@ export default function TriggerNode({ id, data, selected, isConnectable }: NodeP
               )}
               {!hasError && isUnconfigured && (
                 <span
-                  className="inline-flex items-center gap-1 rounded bg-white/[0.06] border border-white/[0.1] px-1.5 py-0.5 text-[9px] font-mono font-medium text-zinc-400"
+                  className="inline-flex items-center gap-1 rounded bg-amber-500/10 border border-amber-500/25 px-1.5 py-0.5 text-[9px] font-mono font-medium text-amber-300"
                 >
                   Needs Setup
                 </span>

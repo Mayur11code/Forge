@@ -136,13 +136,13 @@ function ActionNode({
       case StepExecutionStatus.RUNNING:
         return {
           border:
-            "border-white shadow-[0_0_30px_rgba(255,255,255,0.45),inset_0_1px_0_rgba(255,255,255,0.4)] ring-1 ring-white/60",
-          header: "bg-white/[0.12] border-white/30",
-          iconWrapper: "bg-white/20 text-white border border-white/40 shadow-[0_0_15px_rgba(255,255,255,0.35)]",
-          handle: "!bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]",
-          text: "text-zinc-100",
+            "border-cyan-400 shadow-[0_0_30px_rgba(6,182,212,0.45),inset_0_1px_0_rgba(6,182,212,0.4)] ring-1 ring-cyan-400/60",
+          header: "bg-cyan-500/15 border-cyan-500/30",
+          iconWrapper: "bg-cyan-500/25 text-cyan-300 border border-cyan-400/40 shadow-[0_0_15px_rgba(6,182,212,0.4)]",
+          handle: "!bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.8)]",
+          text: "text-cyan-300",
           icon: (
-            <Loader2 size={16} className="animate-spin text-white" />
+            <Loader2 size={16} className="animate-spin text-cyan-400" />
           ),
           label: "Processing",
         };
@@ -150,12 +150,12 @@ function ActionNode({
       case StepExecutionStatus.SUCCESS:
         return {
           border:
-            "border-white/60 shadow-[0_0_25px_rgba(255,255,255,0.18),inset_0_1px_0_rgba(255,255,255,0.3)] ring-1 ring-white/40",
-          header: "bg-white/[0.08] border-white/20",
-          iconWrapper: "bg-white/[0.12] text-white border border-white/30 shadow-[0_0_12px_rgba(255,255,255,0.15)]",
-          handle: "!bg-white",
-          text: "text-zinc-100",
-          icon: <CheckCircle2 size={16} />,
+            "border-emerald-500/80 shadow-[0_0_25px_rgba(16,185,129,0.25),inset_0_1px_0_rgba(16,185,129,0.3)] ring-1 ring-emerald-500/40",
+          header: "bg-emerald-500/10 border-emerald-500/25",
+          iconWrapper: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-[0_0_12px_rgba(16,185,129,0.2)]",
+          handle: "!bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]",
+          text: "text-emerald-300",
+          icon: <CheckCircle2 size={16} className="text-emerald-400" />,
           label: "Success",
         };
 
@@ -206,15 +206,15 @@ function ActionNode({
             border: hasGraphWarning
               ? "border-amber-500/70 shadow-[0_0_20px_rgba(245,158,11,0.2)] ring-1 ring-amber-500/30"
               : selected
-              ? "border-white text-white shadow-[0_0_30px_rgba(99,102,241,0.25),inset_0_1px_0_rgba(255,255,255,0.4)] ring-1 ring-white/50"
-              : "border-indigo-500/25 hover:border-indigo-500/40 shadow-[0_20px_45px_rgba(0,0,0,0.85)]",
+              ? "border-indigo-400 text-indigo-100 shadow-[0_0_30px_rgba(99,102,241,0.35),inset_0_1px_0_rgba(99,102,241,0.4)] ring-1 ring-indigo-400/60"
+              : "border-indigo-500/30 hover:border-indigo-500/60 shadow-[0_20px_45px_rgba(0,0,0,0.85)]",
             header: hasGraphWarning
               ? "bg-amber-500/[0.08] border-amber-500/20"
               : "bg-indigo-500/[0.08] border-indigo-500/20",
             iconWrapper: hasGraphWarning
               ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
               : "bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 shadow-[0_0_10px_rgba(99,102,241,0.2)]",
-            handle: hasGraphWarning ? "!bg-amber-400" : "!bg-indigo-400",
+            handle: hasGraphWarning ? "!bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.8)]" : "!bg-indigo-400 shadow-[0_0_8px_rgba(99,102,241,0.8)]",
             text: hasGraphWarning ? "text-amber-300" : "text-indigo-300",
             icon: <Settings2 size={16} />,
             label: hasGraphWarning ? "Warning" : "Ready",
@@ -224,11 +224,11 @@ function ActionNode({
         // New / Unconfigured Action Node -> Subtle neutral indigo setup state
         return {
           border: selected
-            ? "border-white text-white shadow-[0_0_30px_rgba(255,255,255,0.22),inset_0_1px_0_rgba(255,255,255,0.4)] ring-1 ring-white/50"
-            : "border-white/[0.12] hover:border-indigo-500/30",
-          header: "bg-indigo-500/[0.04] border-white/[0.08]",
-          iconWrapper: "bg-indigo-500/10 text-indigo-300/80 border border-indigo-500/20",
-          handle: "!bg-indigo-500/60",
+            ? "border-indigo-400 text-indigo-100 shadow-[0_0_30px_rgba(99,102,241,0.3),inset_0_1px_0_rgba(99,102,241,0.4)] ring-1 ring-indigo-400/50"
+            : "border-indigo-500/20 hover:border-indigo-500/40",
+          header: "bg-indigo-950/40 border-indigo-500/15",
+          iconWrapper: "bg-indigo-500/15 text-indigo-300/90 border border-indigo-500/25",
+          handle: "!bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.6)]",
           text: "text-zinc-400",
           icon: <Settings2 size={16} />,
           label: "Needs Setup",
@@ -302,9 +302,9 @@ function ActionNode({
 
       {/* Body */}
       <div className="space-y-3 rounded-b-2xl px-4 py-3">
-        <div className="rounded-lg bg-black/50 border border-white/[0.06] px-2.5 py-1.5 font-mono text-[11px] text-zinc-400">
+        <div className="rounded-lg bg-black/60 border border-indigo-500/20 px-2.5 py-1.5 font-mono text-[11px] text-zinc-400">
           Type:{" "}
-          <span className="rounded bg-white/[0.06] border border-white/[0.1] px-1.5 py-0.5 font-mono text-zinc-200">
+          <span className="rounded bg-indigo-500/15 border border-indigo-500/30 px-1.5 py-0.5 font-mono text-indigo-300">
             {data.actionType || "Unset"}
           </span>
         </div>
