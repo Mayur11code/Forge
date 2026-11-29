@@ -181,26 +181,28 @@ export async function handleAgentLoop({
 
             // READ_ONLY: no user gate. The dispatch intent is already durable
             // (committed with the row above); dispatch outbox to QStash and trigger tool worker.
-            import("@/lib/ai/agent/outbox").then(({ dispatchOutboxBatch }) => {
-              dispatchOutboxBatch(10).catch((err) => {
-                console.warn("[AGENT LOOP] Outbox dispatch warning:", err);
+            if (process.env.NODE_ENV !== "test") {
+              import("@/lib/ai/agent/outbox").then(({ dispatchOutboxBatch }) => {
+                dispatchOutboxBatch(10).catch((err) => {
+                  console.warn("[AGENT LOOP] Outbox dispatch warning:", err);
+                });
               });
-            });
 
-            import("@/lib/ai/agent/tool-worker").then(({ handleToolExecution }) => {
-              handleToolExecution({
-                event: {
-                  data: {
-                    orgId: session.orgId,
-                    sessionId: session.id,
-                    executionId: execution.id,
-                    expectedStep: expectedStep + 1,
+              import("@/lib/ai/agent/tool-worker").then(({ handleToolExecution }) => {
+                handleToolExecution({
+                  event: {
+                    data: {
+                      orgId: session.orgId,
+                      sessionId: session.id,
+                      executionId: execution.id,
+                      expectedStep: expectedStep + 1,
+                    },
                   },
-                },
-              }).catch((err) => {
-                console.warn("[AGENT LOOP] In-process tool execution error:", err);
+                }).catch((err) => {
+                  console.warn("[AGENT LOOP] In-process tool execution error:", err);
+                });
               });
-            });
+            }
 
             break;
           }

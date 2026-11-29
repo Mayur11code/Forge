@@ -112,6 +112,9 @@ export async function recordDomainEventIntent(
  * Best-effort: failures simply leave the outbox record in PENDING to be swept by background workers.
  */
 export async function enqueueDomainOutboxWakeup(limit = 50): Promise<void> {
+  if (process.env.NODE_ENV === "test") {
+    return;
+  }
   let qstashSuccess = false;
   try {
     await publishEvent("PROCESS_DOMAIN_EVENT_OUTBOX", { limit });

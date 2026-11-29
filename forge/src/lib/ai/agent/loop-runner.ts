@@ -144,12 +144,13 @@ export async function runAgentLoop(
     }
   }
 
-  // Fallback model chain for robust upstream resilience
+  // Fallback model chain for robust upstream resilience (live-tested against Gemini v1beta)
   const FALLBACK_MODEL_IDS = [
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-1.5-flash",
-    "gemini-1.5-pro",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3-flash-preview",
   ];
 
   const candidateModels: Array<{ id: string; model: Parameters<typeof generateText>[0]["model"] }> = [

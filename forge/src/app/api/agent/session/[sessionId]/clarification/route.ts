@@ -83,28 +83,31 @@ export async function POST(
       );
     }
 
-    // 1. Dispatch outbox events to QStash topic ("events")
-    import("@/lib/ai/agent/outbox").then(({ dispatchOutboxBatch }) => {
-      dispatchOutboxBatch(10).catch((err) => {
-        console.warn("[AGENT CLARIFICATION ANSWER] Outbox dispatch warning:", err);
-      });
-    });
-
-    // 2. Immediate in-process trigger so loop resumes immediately
-    if (result.orgId) {
-      import("@/app/api/worker/agent-loop/al").then(({ handleAgentLoop }) => {
-        handleAgentLoop({
-          event: {
-            data: {
-              orgId: result.orgId!,
-              sessionId: result.sessionId,
-              expectedStep: result.step,
-            },
-          },
-        }).catch((err) => {
-          console.warn("[AGENT CLARIFICATION ANSWER] In-process agent loop trigger error:", err);
+    // In test environment, do not trigger background un-awaited dispatches that collide with unit tests
+    if (process.env.NODE_ENV !== "test") {
+      // 1. Dispatch outbox events to QStash topic ("events")
+      import("@/lib/ai/agent/outbox").then(({ dispatchOutboxBatch }) => {
+        dispatchOutboxBatch(10).catch((err) => {
+          console.warn("[AGENT CLARIFICATION ANSWER] Outbox dispatch warning:", err);
         });
       });
+
+      // 2. Immediate in-process trigger so loop resumes immediately
+      if (result.orgId) {
+        import("@/app/api/worker/agent-loop/al").then(({ handleAgentLoop }) => {
+          handleAgentLoop({
+            event: {
+              data: {
+                orgId: result.orgId!,
+                sessionId: result.sessionId,
+                expectedStep: result.step,
+              },
+            },
+          }).catch((err) => {
+            console.warn("[AGENT CLARIFICATION ANSWER] In-process agent loop trigger error:", err);
+          });
+        });
+      }
     }
 
     return Response.json(

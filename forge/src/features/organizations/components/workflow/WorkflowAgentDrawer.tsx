@@ -216,6 +216,28 @@ export function WorkflowAgentDrawer({
     }
   }, [onPreviewToCanvas]);
 
+  // Restore active agent session from localStorage across page refreshes
+  useEffect(() => {
+    if (typeof window === "undefined" || !orgSlug) return;
+    const storageKey = `forge_wf_agent_session_${orgSlug}`;
+    const promptKey = `forge_wf_agent_prompt_${orgSlug}`;
+    const savedSession = localStorage.getItem(storageKey);
+    const savedPrompt = localStorage.getItem(promptKey);
+
+    if (savedPrompt && !prompt) {
+      setPrompt(savedPrompt);
+    }
+
+    if (savedSession && !sessionId) {
+      setSessionId(savedSession);
+      void fetchSessionState(savedSession).then((data) => {
+        if (!data || data.status === "COMPLETED") {
+          localStorage.removeItem(storageKey);
+        }
+      });
+    }
+  }, [orgSlug, sessionId, prompt, fetchSessionState]);
+
   // Real-time Pusher Subscription with strict tenant isolation
   useEffect(() => {
     if (!sessionId) return;
@@ -362,6 +384,10 @@ export function WorkflowAgentDrawer({
       }
 
       setSessionId(body.sessionId);
+      if (typeof window !== "undefined") {
+        localStorage.setItem(`forge_wf_agent_session_${orgSlug}`, body.sessionId);
+        localStorage.setItem(`forge_wf_agent_prompt_${orgSlug}`, trimmed);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to start agent.");
     } finally {
@@ -513,8 +539,13 @@ export function WorkflowAgentDrawer({
       }
 
       const matData = (await matRes.json()) as { workflowId?: string };
-      if (matData.workflowId && onMaterialized) {
-        onMaterialized(matData.workflowId);
+      if (matData.workflowId) {
+        if (typeof window !== "undefined") {
+          localStorage.removeItem(`forge_wf_agent_session_${orgSlug}`);
+        }
+        if (onMaterialized) {
+          onMaterialized(matData.workflowId);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Materialization failed.");
@@ -524,12 +555,24 @@ export function WorkflowAgentDrawer({
   };
 
   const handleStartOver = () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(`forge_wf_agent_session_${orgSlug}`);
+    }
     setSessionId(null);
     setView(null);
     setError(null);
     setPrompt("");
     setClarificationAnswers({});
     setCriticalityDecisions({});
+  };
+
+  const handleEditPrompt = () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(`forge_wf_agent_session_${orgSlug}`);
+    }
+    setSessionId(null);
+    setView(null);
+    setError(null);
   };
 
   if (!isOpen) return null;
@@ -693,6 +736,77 @@ export function WorkflowAgentDrawer({
               <p className="text-xs font-sans text-zinc-400 leading-relaxed font-light">
                 Autonomous agent loop executing live with tenant-isolated security.
               </p>
+            </div>
+          )}
+
+          {/* 2.2 Loading Session Synchronizer */}
+          {sessionId && !view && !error && (
+            <div className="p-6 rounded-none border border-white/[0.08] bg-white/[0.02] flex flex-col items-center justify-center space-y-3">
+              <Loader2 size={20} className="animate-spin text-zinc-400" />
+              <div className="flex flex-col items-center space-y-1">
+                <span className="text-xs font-mono font-semibold text-zinc-200">
+                  Synchronizing Session
+                </span>
+                <span className="text-[10px] font-mono text-zinc-500">
+                  Retrieving agent DAG pipeline state...
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* 2.5 Failed / Stopped State with Actionable Recovery */}
+          {sessionId && (view?.status === "FAILED" || view?.terminalReason || (view && view.status !== "RUNNING" && !view.clarification && !view.pendingProposal)) && (
+            <div className="p-4 rounded-none border border-rose-500/30 bg-rose-500/[0.04] space-y-3">
+              <div className="flex items-center justify-between border-b border-rose-500/20 pb-2">
+                <div className="flex items-center gap-2">
+                  <AlertCircle size={15} className="text-rose-400 shrink-0" />
+                  <span className="text-xs font-mono font-semibold text-rose-300">
+                    Workflow Synthesis Stopped
+                  </span>
+                </div>
+                <span className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                  {view?.terminalReason || view?.status || "STOPPED"}
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-sans text-zinc-300 leading-relaxed font-light">
+                  {view?.error || view?.finalResponse || error || "The agent encountered an upstream model capacity spike or execution interruption."}
+                </p>
+                {view?.currentStep !== undefined && (
+                  <span className="text-[10px] font-mono text-zinc-500 block">
+                    Stopped at pipeline turn #{view.currentStep}
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+                <button
+                  type="button"
+                  onClick={() => handleStartWorkflow()}
+                  disabled={isStarting}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-none bg-white hover:bg-zinc-200 text-zinc-950 font-sans text-xs font-semibold transition-all shadow-sm disabled:opacity-50"
+                >
+                  <RefreshCw size={13} className={isStarting ? "animate-spin text-zinc-950" : "text-zinc-950"} />
+                  <span>Retry Synthesis</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleEditPrompt}
+                  className="w-full py-2 rounded-none border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300 font-sans text-xs transition-all text-center"
+                >
+                  Adjust Prompt & Try Again
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleStartOver}
+                  className="w-full py-1 text-center font-mono text-[10px] text-zinc-500 hover:text-zinc-300 transition-colors uppercase tracking-wider"
+                >
+                  Clear & Start Fresh
+                </button>
+              </div>
             </div>
           )}
 
