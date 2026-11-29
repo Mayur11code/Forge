@@ -21,6 +21,8 @@ import type { ProposalReviewModel } from "@/lib/ai/agent/services/proposal-revie
 import type { MissingUserInputField } from "@/lib/ai/agent/tools/shared-output";
 import type { CriticalityDecisions } from "@/lib/workflow-types/workflow-criticality";
 import { projectProposalToUIGraph } from "@/lib/workflow-types/proposal-ui-projection";
+import { getPusherClient } from "@/lib/pusher/pusher-client";
+import type { AgentStatusEvent } from "@/lib/ai/agent/types";
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -156,7 +158,9 @@ export function WorkflowAgentDrawer({
   const [isSubmittingCriticality, setIsSubmittingCriticality] = useState(false);
   const [isMaterializing, setIsMaterializing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [aiStage, setAiStage] = useState(1);
+  const [liveStatusMessage, setLiveStatusMessage] = useState<string>("Synthesizing workflow topology...");
+  const [activeExecutionTool, setActiveExecutionTool] = useState<string | null>(null);
+  const [isPusherConnected, setIsPusherConnected] = useState<boolean>(false);
   const [isMinimized, setIsMinimized] = useState(false);
 
   // Quick prompt starter chips
@@ -166,20 +170,126 @@ export function WorkflowAgentDrawer({
     "E-commerce order fulfillment: invoice generation, inventory sync, and shipping notice",
   ];
 
-  // Stage simulation while running
-  useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
-    if (view?.status === "RUNNING" || isStarting) {
-      interval = setInterval(() => {
-        setAiStage((prev) => (prev >= 3 ? 1 : prev + 1));
-      }, 3500);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [view?.status, isStarting]);
+  // Reusable session fetcher and proposal projector
+  const fetchSessionState = useCallback(async (id: string) => {
+    try {
+      const res = await fetch(`/api/agent/session/${id}`, {
+        cache: "no-store",
+      });
 
-  // Session Polling
+      if (!res.ok) {
+        throw new Error("Unable to read agent session state.");
+      }
+
+      const data = (await res.json()) as AgentSessionView;
+      setView(data);
+      setError(null);
+
+      // Auto-preview proposal on canvas if proposal exists
+      if (data.pendingProposal?.proposal) {
+        const prop = data.pendingProposal.proposal;
+        const initialDecisions: Record<string, boolean> = {
+          ...data.pendingProposal.approvedCriticality,
+        };
+        for (const key of Object.keys(prop.steps)) {
+          if (initialDecisions[key] === undefined) {
+            initialDecisions[key] = false;
+          }
+        }
+        setCriticalityDecisions(initialDecisions);
+
+        const projected = projectProposalToUIGraph(prop, initialDecisions);
+        if (projected.success) {
+          onPreviewToCanvas(
+            projected.uiNodes,
+            projected.uiEdges,
+            prop.name,
+            prop.description || null
+          );
+        }
+      }
+
+      return data;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error reading session.");
+      return null;
+    }
+  }, [onPreviewToCanvas]);
+
+  // Real-time Pusher Subscription with strict tenant isolation
+  useEffect(() => {
+    if (!sessionId) return;
+
+    const pusher = getPusherClient();
+    if (!pusher) return;
+
+    // Strict tenant isolation: private-agent-<sessionId>
+    // Authorized via /api/pusher/auth which verifies active user ownership in organization
+    const channelName = `private-agent-${sessionId}`;
+    const channel = pusher.subscribe(channelName);
+
+    channel.bind("pusher:subscription_succeeded", () => {
+      setIsPusherConnected(true);
+    });
+
+    channel.bind("pusher:subscription_error", () => {
+      setIsPusherConnected(false);
+    });
+
+    const handleAgentStatus = (event: AgentStatusEvent) => {
+      if (!event || !event.type) return;
+
+      switch (event.type) {
+        case "RUNNING":
+          setLiveStatusMessage(event.message || "Synthesizing workflow topology...");
+          break;
+        case "TOOL_PROPOSED":
+          setLiveStatusMessage(`Action proposed: ${event.summary || event.toolName}`);
+          setActiveExecutionTool(event.toolName);
+          break;
+        case "TOOL_CONFIRMED":
+          setLiveStatusMessage(`Executing confirmed action: ${event.toolName}`);
+          break;
+        case "TOOL_COMPLETED":
+          setLiveStatusMessage(`Completed: ${event.toolName}`);
+          setActiveExecutionTool(null);
+          break;
+        case "CLARIFICATION_REQUESTED":
+          setLiveStatusMessage(
+            `Clarification required: ${event.fields?.length || 1} parameter(s) needed`
+          );
+          break;
+        case "COMPLETED":
+          setLiveStatusMessage("Workflow synthesis complete");
+          break;
+        case "FAILED":
+          setLiveStatusMessage(`Pipeline stopped: ${event.message}`);
+          break;
+        case "MAX_STEPS_EXCEEDED":
+          setLiveStatusMessage(`Step limit reached: ${event.message}`);
+          break;
+        case "TOOL_EXPIRED":
+          setLiveStatusMessage(`Review window expired for ${event.toolName}`);
+          break;
+        case "TOOL_CANCELLED":
+          setLiveStatusMessage(`Action cancelled: ${event.toolName}`);
+          break;
+      }
+
+      // Immediately synchronize authoritative state from database upon live Pusher event
+      void fetchSessionState(sessionId);
+    };
+
+    channel.bind("AGENT_STATUS_CHANGE", handleAgentStatus);
+
+    return () => {
+      channel.unbind("AGENT_STATUS_CHANGE", handleAgentStatus);
+      pusher.unsubscribe(channelName);
+      setIsPusherConnected(false);
+    };
+  }, [sessionId, fetchSessionState]);
+
+  // Durable Fallback Polling Loop
   useEffect(() => {
     if (!sessionId) return;
 
@@ -187,59 +297,17 @@ export function WorkflowAgentDrawer({
     let timer: NodeJS.Timeout | null = null;
 
     const poll = async () => {
-      try {
-        const res = await fetch(`/api/agent/session/${sessionId}`, {
-          cache: "no-store",
-        });
+      const data = await fetchSessionState(sessionId);
+      if (cancelled) return;
 
-        if (!res.ok) {
-          throw new Error("Unable to read agent session state.");
-        }
+      const isSettled =
+        data?.pendingProposal !== null ||
+        data?.proposalOutcome !== null ||
+        data?.clarification !== null ||
+        data?.status !== "RUNNING";
 
-        const data = (await res.json()) as AgentSessionView;
-        if (cancelled) return;
-
-        setView(data);
-        setError(null);
-
-        // Auto-preview proposal on canvas if proposal exists
-        if (data.pendingProposal?.proposal) {
-          const prop = data.pendingProposal.proposal;
-          const initialDecisions: Record<string, boolean> = {
-            ...data.pendingProposal.approvedCriticality,
-          };
-          for (const key of Object.keys(prop.steps)) {
-            if (initialDecisions[key] === undefined) {
-              initialDecisions[key] = false;
-            }
-          }
-          setCriticalityDecisions(initialDecisions);
-
-          const projected = projectProposalToUIGraph(prop, initialDecisions);
-          if (projected.success) {
-            onPreviewToCanvas(
-              projected.uiNodes,
-              projected.uiEdges,
-              prop.name,
-              prop.description || null
-            );
-          }
-        }
-
-        // Keep polling until settled
-        const isSettled =
-          data.pendingProposal !== null ||
-          data.proposalOutcome !== null ||
-          data.clarification !== null ||
-          data.status !== "RUNNING";
-
-        if (!isSettled) {
-          timer = setTimeout(poll, POLL_INTERVAL_MS);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Error reading session.");
-        }
+      if (!isSettled) {
+        timer = setTimeout(poll, POLL_INTERVAL_MS);
       }
     };
 
@@ -249,7 +317,7 @@ export function WorkflowAgentDrawer({
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [sessionId, onPreviewToCanvas]);
+  }, [sessionId, fetchSessionState]);
 
   // Start Agent Session
   const handleStartWorkflow = async (e?: React.FormEvent) => {
@@ -598,16 +666,32 @@ export function WorkflowAgentDrawer({
           {/* 2. Live Agent Reasoning Stage */}
           {sessionId && view?.status === "RUNNING" && !view.clarification && !view.pendingProposal && (
             <div className="p-4 rounded-none border border-white/[0.08] bg-white/[0.02] space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-zinc-300 animate-ping" />
-                <span className="text-xs font-mono font-semibold text-zinc-200">
-                  {aiStage === 1 && "[STAGE 1/3] Parsing intent & entities..."}
-                  {aiStage === 2 && "[STAGE 2/3] Resolving trigger & action schema contracts..."}
-                  {aiStage === 3 && "[STAGE 3/3] Compiling and verifying DAG topology..."}
-                </span>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="text-xs font-mono font-semibold text-zinc-100">
+                    {liveStatusMessage}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[9px] font-mono text-zinc-500">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isPusherConnected ? "bg-emerald-400" : "bg-amber-400"
+                    }`}
+                  />
+                  <span>{isPusherConnected ? "LIVE PUSHER" : "DURABLE SYNC"}</span>
+                </div>
               </div>
+
+              <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400 bg-white/[0.02] p-2 border border-white/[0.04]">
+                <span>Pipeline Step: #{view?.currentStep ?? 1}</span>
+                {activeExecutionTool && (
+                  <span className="text-zinc-300">Tool: {activeExecutionTool}</span>
+                )}
+              </div>
+
               <p className="text-xs font-sans text-zinc-400 leading-relaxed font-light">
-                Analyzing requirements to construct a safe event-driven pipeline.
+                Autonomous agent loop executing live with tenant-isolated security.
               </p>
             </div>
           )}
