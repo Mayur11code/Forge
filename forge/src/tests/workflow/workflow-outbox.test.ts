@@ -420,6 +420,37 @@ describe("F-04: Transactional Workflow Outbox Unit Test Suite", () => {
       expect(haltLog?.stepId).toBe("sr_exhaust");
     });
 
+    it("F04-10b: poison pill with schema validation error is immediately DEAD_LETTERED on attempt 1", async () => {
+      store.workflowOutbox.push({
+        id: "wfo_poison",
+        orgId: ORG_ID,
+        runId: RUN_ID,
+        stepRunId: "sr_poison",
+        stepId: "step_poison",
+        eventType: "EXECUTE_WORKFLOW_NODE",
+        payload: { test: true } as unknown as any,
+        dedupeKey: `${RUN_ID}:sr_poison:EXECUTE:gen-1`,
+        status: "PENDING",
+        attempts: 0,
+        maxAttempts: 5,
+        nextAttemptAt: new Date(),
+        leaseToken: null,
+        leaseExpiresAt: null,
+        dispatchGeneration: 1,
+      });
+
+      publishEventMock.mockRejectedValueOnce(new Error("Invalid payload for event: EXECUTE_WORKFLOW_NODE"));
+
+      const summary = await dispatchWorkflowOutboxBatch({ limit: 1 });
+      expect(summary.deadLettered).toBe(1);
+
+      const row = store.workflowOutbox[0];
+      expect(row.status).toBe("DEAD_LETTERED");
+      expect(row.attempts).toBe(1);
+      expect(row.deadLetteredAt).toBeInstanceOf(Date);
+      expect(row.lastError).toContain("Non-retriable payload error");
+    });
+
     it("F04-04: QStash acceptance followed by timeout is safely retried and handled by worker CAS claim", async () => {
       store.workflowOutbox.push({
         id: "wfo_timeout",

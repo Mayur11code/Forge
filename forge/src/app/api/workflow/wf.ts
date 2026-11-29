@@ -71,7 +71,7 @@ async function handleAdvanceWorkflow(runId: string) {
   }
 }
 
-async function handleExecuteWorkflowNode(
+export async function handleExecuteWorkflowNode(
   stepRunId: string,
   runId: string,
   kind: string,

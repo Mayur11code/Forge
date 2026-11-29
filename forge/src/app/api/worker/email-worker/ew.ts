@@ -32,9 +32,10 @@ export const emailWorkerHandler: WorkerHandler<"SEND_EMAIL"> = async ({
     const recipient = recipientEmailSchema.safeParse(membership?.user.email);
 
     if (!recipient.success) {
-      throw new Error(
-        "SEND_EMAIL could not resolve a deliverable member recipient from event.data.userId and event.data.orgId.",
+      console.warn(
+        `[EMAIL_WORKER] Non-member or system actor '${userId}' cannot receive emails. Skipping.`,
       );
+      return;
     }
 
     // Resolve the channel before sending. A malformed org id must fail before

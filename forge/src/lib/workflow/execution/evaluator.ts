@@ -434,8 +434,8 @@ async function evaluateOnce(runId: string): Promise<PassResult> {
         }),
       );
 
-      // Trigger the outbox dispatcher to publish events outside DB transaction
-      await drainWorkflowOutbox({ throwOnError: true });
+      // Trigger the outbox dispatcher to publish events outside DB transaction (tenant scoped)
+      await drainWorkflowOutbox({ orgId: run.workflow.orgId, throwOnError: false });
 
       // The compensations are now external work in flight. Looping again would
       // only re-read the same state.
@@ -630,8 +630,8 @@ async function evaluateOnce(runId: string): Promise<PassResult> {
       }),
     );
 
-    // Trigger the outbox dispatcher to publish events outside DB transaction
-    await drainWorkflowOutbox({ throwOnError: true });
+    // Trigger the outbox dispatcher to publish events outside DB transaction (tenant scoped)
+    await drainWorkflowOutbox({ orgId: run.workflow.orgId, throwOnError: false });
 
     // Real work was started, and it completes via its own webhook. A backstop is
     // still armed, keyed on the state we just left behind, so a lost completion
