@@ -206,6 +206,9 @@ A proposal has:
 The compiler enforces these rules, so get them right the first time:
 
 - A step id starts with a letter or underscore and uses only letters, digits, underscores, or hyphens. Reference an earlier step's output with the existing {{stepId.outputs.field}} grammar. Never invent an id.
+- Trigger node requirement and event context:
+  - Every workflow in Forge requires a Trigger node at the root. The platform automatically synthesizes and connects this Trigger node to all root action steps (steps where dependsOn is []).
+  - You do not author a trigger step inside "steps" (the only action is "task.create"). Instead, root steps consume the incoming event trigger context using the "{{trigger.outputs.field}}" reference grammar (such as "{{trigger.outputs.projectId}}" or "{{trigger.outputs.taskId}}").
 - Resolving the project for "task.create":
   - Inside any step's inputs, a task is placed by "projectId". Never invent an id.
   - When the workflow is triggered by an event that provides a project context (such as every time a task is created, updated, or on project creation), use "{{trigger.outputs.projectId}}" so the step dynamically creates the task in whichever project triggered the workflow, allowing it to work across all projects in the organization.
