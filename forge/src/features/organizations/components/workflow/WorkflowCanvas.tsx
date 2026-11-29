@@ -716,6 +716,10 @@ function CanvasArea({
             onClose={() => setIsAiAssistantOpen(false)}
             onPreviewToCanvas={handleAiPreview}
             onMaterialized={handleAiMaterialized}
+            currentNodes={nodes}
+            currentEdges={edges}
+            currentName={workflowName}
+            currentDescription={workflowDescription}
           />
 
           <ReactFlow

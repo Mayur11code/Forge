@@ -35,6 +35,10 @@ export interface WorkflowAgentDrawerProps {
     description: string | null
   ) => void;
   onMaterialized?: (workflowId: string) => void;
+  currentNodes?: AppNode[];
+  currentEdges?: AppEdge[];
+  currentName?: string;
+  currentDescription?: string | null;
 }
 
 type ClarificationView = {
@@ -83,12 +87,64 @@ function hasChoices(field: MissingUserInputField): boolean {
   );
 }
 
+function formatCanvasContext(
+  nodes?: AppNode[],
+  edges?: AppEdge[],
+  name?: string,
+  description?: string | null
+): string {
+  if (!nodes || nodes.length === 0) return "";
+
+  const lines: string[] = [
+    `[EXISTING CANVAS STATE]`,
+    `Workflow Name: "${name || "Untitled workflow"}"`,
+  ];
+  if (description) {
+    lines.push(`Workflow Description: "${description}"`);
+  }
+  lines.push(`Existing Canvas Nodes (${nodes.length}):`);
+
+  nodes.forEach((node, index) => {
+    const data = node.data as Record<string, unknown> | undefined;
+    const label = data?.label || node.id;
+    const actionType = data?.actionType ? `(actionType: ${data.actionType})` : "";
+    const eventId = data?.eventId ? `(eventId: ${data.eventId})` : "";
+    let configSummary = "";
+    if (data?.config && typeof data.config === "object") {
+      const keys = Object.keys(data.config as object);
+      if (keys.length > 0) {
+        configSummary = `, config: ${JSON.stringify(data.config)}`;
+      }
+    }
+    lines.push(
+      `- Node ${index + 1} [id: ${node.id}, type: ${node.type}]: "${label}" ${actionType}${eventId}${configSummary}`
+    );
+  });
+
+  if (edges && edges.length > 0) {
+    lines.push(`Existing Connections:`);
+    edges.forEach((edge) => {
+      lines.push(`- ${edge.source} -> ${edge.target}`);
+    });
+  }
+
+  lines.push(
+    `Note for AI Architect: The user is extending the existing workflow above. Preserve and incorporate the existing steps and connections, and build any requested additional steps or missing branches onto it.`
+  );
+
+  return lines.join("\n");
+}
+
 export function WorkflowAgentDrawer({
   orgSlug,
   isOpen,
   onClose,
   onPreviewToCanvas,
   onMaterialized,
+  currentNodes,
+  currentEdges,
+  currentName,
+  currentDescription,
 }: WorkflowAgentDrawerProps) {
   const [prompt, setPrompt] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -205,11 +261,26 @@ export function WorkflowAgentDrawer({
     setError(null);
     setView(null);
 
+    const canvasContext = formatCanvasContext(
+      currentNodes,
+      currentEdges,
+      currentName,
+      currentDescription
+    );
+
+    let message = trimmed;
+    if (canvasContext) {
+      message = `${canvasContext}\n\n[USER REQUEST]: ${trimmed}`;
+      if (message.length > 4900) {
+        message = message.slice(0, 4900);
+      }
+    }
+
     try {
       const res = await fetch("/api/agent/init", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orgSlug, message: trimmed }),
+        body: JSON.stringify({ orgSlug, message }),
       });
 
       if (!res.ok) {
@@ -451,6 +522,26 @@ export function WorkflowAgentDrawer({
           {/* 1. Prompt Input State */}
           {!sessionId && (
             <div className="space-y-3">
+              {/* Active Canvas Context Banner */}
+              {currentNodes && currentNodes.length > 0 && (
+                <div className="p-2.5 rounded-none border border-emerald-500/25 bg-emerald-500/[0.05] text-xs font-mono text-zinc-300 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      <span className="text-emerald-400 font-semibold text-[11px] tracking-wide">
+                        Canvas Context Active
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-zinc-400 font-mono">
+                      {currentNodes.length} node{currentNodes.length === 1 ? "" : "s"} attached
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-sans text-zinc-400 leading-normal">
+                    The agent will receive your current canvas topology to extend or branch from existing steps.
+                  </p>
+                </div>
+              )}
+
               {/* Refined non-pixelated typography */}
               <p className="text-xs font-sans text-zinc-300 font-normal leading-relaxed antialiased tracking-normal">
                 Describe the workflow you want to construct. The agent will formulate a DAG topology, clarify missing requirements, and preview it directly on this canvas.

@@ -159,7 +159,7 @@ export function OrgSwitcher({ currentOrg, organizations }: OrgSwitcherProps) {
               <div className="w-5 h-5 rounded-md border border-white/[0.1] bg-white/[0.03] flex items-center justify-center group-hover:border-white/30 text-zinc-400 group-hover:text-white transition-colors">
                 <Plus className="w-3 h-3" />
               </div>
-              <span>Create New Workspace</span>
+              <span>Create new organization</span>
             </Link>
           </div>
         </div>
