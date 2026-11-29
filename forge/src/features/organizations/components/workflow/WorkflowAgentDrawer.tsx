@@ -1,0 +1,715 @@
+"use client";
+
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import {
+  X,
+  Sparkles,
+  ArrowRight,
+  Check,
+  AlertCircle,
+  Loader2,
+  HelpCircle,
+  Layers,
+  CheckCircle2,
+  RefreshCw,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
+import type { AppNode, AppEdge } from "@/lib/workflow-types/workflow";
+import type { WorkflowProposal } from "@/lib/workflow-types/workflow-proposal";
+import type { ProposalReviewModel } from "@/lib/ai/agent/services/proposal-review";
+import type { MissingUserInputField } from "@/lib/ai/agent/tools/shared-output";
+import type { CriticalityDecisions } from "@/lib/workflow-types/workflow-criticality";
+import { projectProposalToUIGraph } from "@/lib/workflow-types/proposal-ui-projection";
+
+const POLL_INTERVAL_MS = 2000;
+
+export interface WorkflowAgentDrawerProps {
+  orgSlug: string;
+  isOpen: boolean;
+  onClose: () => void;
+  onPreviewToCanvas: (
+    nodes: AppNode[],
+    edges: AppEdge[],
+    name: string,
+    description: string | null
+  ) => void;
+  onMaterialized?: (workflowId: string) => void;
+}
+
+type ClarificationView = {
+  interactionId: string;
+  correlationId: string | null;
+  toolName: string;
+  step: number | null;
+  fields: MissingUserInputField[];
+};
+
+type PendingProposalView = {
+  interactionId: string;
+  toolName: string;
+  state: string;
+  expiresAt: string | null;
+  review: ProposalReviewModel | null;
+  proposal: WorkflowProposal | null;
+  approvedCriticality: CriticalityDecisions | null;
+};
+
+type ProposalOutcomeView = {
+  interactionId: string;
+  state: string;
+  decidedAt: string;
+  review: ProposalReviewModel | null;
+  proposal: WorkflowProposal | null;
+  approvedCriticality: CriticalityDecisions | null;
+  workflowId: string | null;
+};
+
+type AgentSessionView = {
+  sessionId: string;
+  status: string;
+  currentStep: number;
+  finalResponse: string | null;
+  error: string | null;
+  terminalReason: string | null;
+  clarification: ClarificationView | null;
+  pendingProposal: PendingProposalView | null;
+  proposalOutcome: ProposalOutcomeView | null;
+};
+
+function hasChoices(field: MissingUserInputField): boolean {
+  return (
+    Array.isArray(field.candidateValues) && field.candidateValues.length > 0
+  );
+}
+
+export function WorkflowAgentDrawer({
+  orgSlug,
+  isOpen,
+  onClose,
+  onPreviewToCanvas,
+  onMaterialized,
+}: WorkflowAgentDrawerProps) {
+  const [prompt, setPrompt] = useState("");
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [view, setView] = useState<AgentSessionView | null>(null);
+  const [isStarting, setIsStarting] = useState(false);
+  const [isSubmittingClarification, setIsSubmittingClarification] = useState(false);
+  const [clarificationAnswers, setClarificationAnswers] = useState<Record<string, string>>({});
+  const [criticalityDecisions, setCriticalityDecisions] = useState<Record<string, boolean>>({});
+  const [isSubmittingCriticality, setIsSubmittingCriticality] = useState(false);
+  const [isMaterializing, setIsMaterializing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [aiStage, setAiStage] = useState(1);
+  const [isMinimized, setIsMinimized] = useState(false);
+
+  // Quick prompt starter chips
+  const promptPresets = [
+    "User onboarding pipeline: trigger on user.created, create welcome tasks",
+    "Incident escalation saga: notify on-call and dispatch pager duty task",
+    "E-commerce order fulfillment: invoice generation, inventory sync, and shipping notice",
+  ];
+
+  // Stage simulation while running
+  useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
+    if (view?.status === "RUNNING" || isStarting) {
+      interval = setInterval(() => {
+        setAiStage((prev) => (prev >= 3 ? 1 : prev + 1));
+      }, 3500);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [view?.status, isStarting]);
+
+  // Session Polling
+  useEffect(() => {
+    if (!sessionId) return;
+
+    let cancelled = false;
+    let timer: NodeJS.Timeout | null = null;
+
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/agent/session/${sessionId}`, {
+          cache: "no-store",
+        });
+
+        if (!res.ok) {
+          throw new Error("Unable to read agent session state.");
+        }
+
+        const data = (await res.json()) as AgentSessionView;
+        if (cancelled) return;
+
+        setView(data);
+        setError(null);
+
+        // Auto-preview proposal on canvas if proposal exists
+        if (data.pendingProposal?.proposal) {
+          const prop = data.pendingProposal.proposal;
+          const initialDecisions: Record<string, boolean> = {
+            ...data.pendingProposal.approvedCriticality,
+          };
+          for (const key of Object.keys(prop.steps)) {
+            if (initialDecisions[key] === undefined) {
+              initialDecisions[key] = false;
+            }
+          }
+          setCriticalityDecisions(initialDecisions);
+
+          const projected = projectProposalToUIGraph(prop, initialDecisions);
+          if (projected.success) {
+            onPreviewToCanvas(
+              projected.uiNodes,
+              projected.uiEdges,
+              prop.name,
+              prop.description || null
+            );
+          }
+        }
+
+        // Keep polling until settled
+        const isSettled =
+          data.pendingProposal !== null ||
+          data.proposalOutcome !== null ||
+          data.clarification !== null ||
+          data.status !== "RUNNING";
+
+        if (!isSettled) {
+          timer = setTimeout(poll, POLL_INTERVAL_MS);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Error reading session.");
+        }
+      }
+    };
+
+    void poll();
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [sessionId, onPreviewToCanvas]);
+
+  // Start Agent Session
+  const handleStartWorkflow = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = prompt.trim();
+    if (!trimmed || isStarting) return;
+
+    setIsStarting(true);
+    setError(null);
+    setView(null);
+
+    try {
+      const res = await fetch("/api/agent/init", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orgSlug, message: trimmed }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to initialize workflow agent.");
+      }
+
+      const body = (await res.json()) as { sessionId?: string };
+      if (!body.sessionId) {
+        throw new Error("Agent initialization did not return a session ID.");
+      }
+
+      setSessionId(body.sessionId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to start agent.");
+    } finally {
+      setIsStarting(false);
+    }
+  };
+
+  // Submit Clarification Answers
+  const handleSubmitClarification = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sessionId || !view?.clarification || isSubmittingClarification) return;
+
+    const { interactionId, correlationId, fields } = view.clarification;
+    const answers: Record<string, unknown> = {};
+
+    for (const field of fields) {
+      const raw = clarificationAnswers[field.field] ?? "";
+      if (hasChoices(field)) {
+        const candidates = field.candidateValues as unknown[];
+        answers[field.field] = candidates[Number(raw)];
+      } else {
+        answers[field.field] = raw.trim();
+      }
+    }
+
+    setIsSubmittingClarification(true);
+    setError(null);
+
+    try {
+      const res = await fetch(`/api/agent/session/${sessionId}/clarification`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ interactionId, correlationId, answers }),
+      });
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Failed to submit clarification answers.");
+      }
+
+      // Re-read session
+      const updated = await fetch(`/api/agent/session/${sessionId}`).then((r) =>
+        r.json()
+      );
+      setView(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Submission failed.");
+    } finally {
+      setIsSubmittingClarification(false);
+    }
+  };
+
+  // Toggle Criticality for a step
+  const handleToggleCriticality = (stepRef: string) => {
+    setCriticalityDecisions((prev) => {
+      const next = { ...prev, [stepRef]: !prev[stepRef] };
+      // Re-project on canvas
+      if (view?.pendingProposal?.proposal) {
+        const projected = projectProposalToUIGraph(
+          view.pendingProposal.proposal,
+          next
+        );
+        if (projected.success) {
+          onPreviewToCanvas(
+            projected.uiNodes,
+            projected.uiEdges,
+            view.pendingProposal.proposal.name,
+            view.pendingProposal.proposal.description || null
+          );
+        }
+      }
+      return next;
+    });
+  };
+
+  // Submit Criticality Decisions to Server
+  const handleSubmitCriticality = async () => {
+    if (!sessionId || !view?.pendingProposal || isSubmittingCriticality) return;
+
+    setIsSubmittingCriticality(true);
+    setError(null);
+
+    try {
+      const res = await fetch(`/api/agent/session/${sessionId}/criticality`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          interactionId: view.pendingProposal.interactionId,
+          decisions: criticalityDecisions,
+        }),
+      });
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Failed to record criticality decisions.");
+      }
+
+      const updated = await fetch(`/api/agent/session/${sessionId}`).then((r) =>
+        r.json()
+      );
+      setView(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Criticality submission failed.");
+    } finally {
+      setIsSubmittingCriticality(false);
+    }
+  };
+
+  // Approve & Materialize Workflow into Database
+  const handleApproveAndMaterialize = async () => {
+    if (!sessionId || !view?.pendingProposal || isMaterializing) return;
+
+    setIsMaterializing(true);
+    setError(null);
+
+    try {
+      // 1. Approve proposal
+      const approveRes = await fetch(
+        `/api/agent/session/${sessionId}/proposal-approval`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            interactionId: view.pendingProposal.interactionId,
+          }),
+        }
+      );
+
+      if (!approveRes.ok) {
+        const body = await approveRes.json().catch(() => ({}));
+        throw new Error(body.error || "Failed to approve proposal.");
+      }
+
+      // 2. Materialize workflow
+      const matRes = await fetch(
+        `/api/agent/session/${sessionId}/proposal-materialize`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            interactionId: view.pendingProposal.interactionId,
+          }),
+        }
+      );
+
+      if (!matRes.ok) {
+        const body = await matRes.json().catch(() => ({}));
+        throw new Error(body.error || "Failed to materialize workflow.");
+      }
+
+      const matData = (await matRes.json()) as { workflowId?: string };
+      if (matData.workflowId && onMaterialized) {
+        onMaterialized(matData.workflowId);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Materialization failed.");
+    } finally {
+      setIsMaterializing(false);
+    }
+  };
+
+  const handleStartOver = () => {
+    setSessionId(null);
+    setView(null);
+    setError(null);
+    setPrompt("");
+    setClarificationAnswers({});
+    setCriticalityDecisions({});
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className={`absolute top-4 right-4 z-30 transition-all duration-300 flex flex-col ${
+        isMinimized
+          ? "w-72 rounded-2xl border border-white/[0.1] bg-[#09090d]/95 backdrop-blur-2xl shadow-2xl p-3"
+          : "w-96 sm:w-[420px] max-h-[calc(100vh-100px)] rounded-2xl border border-white/[0.1] bg-[#09090d]/95 backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden"
+      }`}
+    >
+      {/* Header Bar */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.06] shrink-0 bg-white/[0.01]">
+        <div className="flex items-center gap-2.5">
+          <span className="px-2 py-0.5 rounded-md bg-white text-zinc-950 font-mono text-[9px] font-bold tracking-wider">
+            F // AI
+          </span>
+          <div className="flex flex-col">
+            <span className="text-xs font-semibold text-zinc-100 font-mono">
+              Workflow Architect
+            </span>
+            <span className="text-[10px] text-zinc-500 font-mono">
+              Autonomous DAG synthesis
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setIsMinimized((v) => !v)}
+            className="p-1 rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition-colors"
+            title={isMinimized ? "Expand" : "Minimize"}
+          >
+            {isMinimized ? <Maximize2 size={13} /> : <Minimize2 size={13} />}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition-colors"
+            title="Close Assistant"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+
+      {!isMinimized && (
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+          {error && (
+            <div className="p-3 rounded-xl border border-rose-500/20 bg-rose-500/[0.05] text-rose-300 text-xs font-mono flex items-start gap-2">
+              <AlertCircle size={14} className="shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* 1. Prompt Input State */}
+          {!sessionId && (
+            <div className="space-y-3">
+              <p className="text-xs font-mono text-zinc-400 leading-relaxed">
+                Describe the workflow you want to construct. The agent will formulate a DAG topology, clarify missing requirements, and preview it directly on this canvas.
+              </p>
+
+              <form onSubmit={handleStartWorkflow} className="space-y-2.5">
+                <textarea
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  placeholder="e.g. When a new customer sign-up occurs, trigger onboarding tasks, verify billing tier, and dispatch notifications..."
+                  rows={4}
+                  className="w-full resize-none rounded-xl border border-white/[0.08] bg-white/[0.02] p-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-white/30 focus:ring-1 focus:ring-white/10 transition-all"
+                />
+
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-zinc-600">
+                    Prompt Presets
+                  </span>
+                  <div className="flex flex-col gap-1.5">
+                    {promptPresets.map((preset, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setPrompt(preset)}
+                        className="text-left p-2 rounded-lg border border-white/[0.04] bg-white/[0.01] hover:bg-white/[0.04] hover:border-white/[0.1] text-[11px] font-mono text-zinc-400 hover:text-zinc-200 transition-all truncate"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={!prompt.trim() || isStarting}
+                  className="w-full mt-2 flex items-center justify-center gap-2 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-mono text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_0_20px_rgba(255,255,255,0.15)]"
+                >
+                  {isStarting ? (
+                    <>
+                      <Loader2 size={13} className="animate-spin text-zinc-950" />
+                      <span>Synthesizing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={13} className="text-zinc-950" />
+                      <span>Synthesize Workflow</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* 2. Live Agent Reasoning Stage */}
+          {sessionId && view?.status === "RUNNING" && !view.clarification && !view.pendingProposal && (
+            <div className="p-4 rounded-xl border border-white/[0.06] bg-white/[0.02] space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-zinc-300 animate-ping" />
+                <span className="text-xs font-mono font-semibold text-zinc-200">
+                  {aiStage === 1 && "[STAGE 1/3] Parsing intent & entities..."}
+                  {aiStage === 2 && "[STAGE 2/3] Resolving trigger & action schema contracts..."}
+                  {aiStage === 3 && "[STAGE 3/3] Compiling and verifying DAG topology..."}
+                </span>
+              </div>
+              <p className="text-[11px] font-mono text-zinc-500 leading-relaxed">
+                Analyzing requirements to construct a safe event-driven pipeline.
+              </p>
+            </div>
+          )}
+
+          {/* 3. Clarification Form (AI Questions) */}
+          {sessionId && view?.clarification && (
+            <form onSubmit={handleSubmitClarification} className="space-y-3">
+              <div className="flex items-center gap-2 text-amber-300 font-mono text-xs font-semibold">
+                <HelpCircle size={14} />
+                <span>Clarification Required</span>
+              </div>
+              <p className="text-[11px] font-mono text-zinc-400">
+                The agent needs additional parameter specifications before generating the workflow proposal.
+              </p>
+
+              <div className="space-y-3 pt-1">
+                {view.clarification.fields.map((field) => {
+                  const choices = hasChoices(field);
+                  const val = clarificationAnswers[field.field] ?? "";
+                  return (
+                    <div
+                      key={field.field}
+                      className="p-3 rounded-xl border border-white/[0.06] bg-white/[0.02] space-y-2"
+                    >
+                      <label className="text-xs font-mono font-medium text-zinc-200 block">
+                        {field.question}
+                      </label>
+                      <p className="text-[10px] font-mono text-zinc-500">
+                        {field.reason}
+                      </p>
+
+                      {choices ? (
+                        <select
+                          value={val}
+                          onChange={(e) =>
+                            setClarificationAnswers((prev) => ({
+                              ...prev,
+                              [field.field]: e.target.value,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-white/[0.1] bg-[#121218] p-2 text-xs font-mono text-zinc-200 focus:outline-none focus:border-white/30"
+                        >
+                          <option value="">Select an option...</option>
+                          {field.candidateValues?.map((cand, cIdx) => (
+                            <option key={cIdx} value={String(cIdx)}>
+                              {typeof cand === "object"
+                                ? JSON.stringify(cand)
+                                : String(cand)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="text"
+                          value={val}
+                          onChange={(e) =>
+                            setClarificationAnswers((prev) => ({
+                              ...prev,
+                              [field.field]: e.target.value,
+                            }))
+                          }
+                          placeholder="Specify parameter value..."
+                          className="w-full rounded-lg border border-white/[0.1] bg-[#121218] p-2 text-xs font-mono text-zinc-200 focus:outline-none focus:border-white/30"
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSubmittingClarification}
+                className="w-full py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-mono text-xs font-bold transition-all disabled:opacity-40 shadow-sm"
+              >
+                {isSubmittingClarification ? "Submitting Answers..." : "Submit Clarification"}
+              </button>
+            </form>
+          )}
+
+          {/* 4. Proposal Generated & Live Preview */}
+          {sessionId && view?.pendingProposal?.proposal && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 size={14} className="text-emerald-400" />
+                  <span className="text-xs font-mono font-bold text-zinc-100">
+                    Proposal Ready
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono text-zinc-500 uppercase">
+                  {Object.keys(view.pendingProposal.proposal.steps).length} Steps
+                </span>
+              </div>
+
+              <div className="space-y-1">
+                <h4 className="text-sm font-mono font-semibold text-zinc-100">
+                  {view.pendingProposal.proposal.name}
+                </h4>
+                {view.pendingProposal.proposal.description && (
+                  <p className="text-xs font-mono text-zinc-400 leading-relaxed">
+                    {view.pendingProposal.proposal.description}
+                  </p>
+                )}
+              </div>
+
+              {/* Step Criticality Breakdown */}
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-zinc-500">
+                    Step Topology & Criticality
+                  </span>
+                  <span className="text-[9px] font-mono text-zinc-600">
+                    CLICK TO TOGGLE SAGA
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 max-h-48 overflow-y-auto custom-scrollbar">
+                  {Object.entries(view.pendingProposal.proposal.steps).map(
+                    ([stepRef, step]) => {
+                      const isCritical = criticalityDecisions[stepRef] === true;
+                      return (
+                        <div
+                          key={stepRef}
+                          onClick={() => handleToggleCriticality(stepRef)}
+                          className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between text-xs font-mono ${
+                            isCritical
+                              ? "border-rose-500/30 bg-rose-500/[0.05] text-rose-200"
+                              : "border-white/[0.06] bg-white/[0.02] text-zinc-300 hover:border-white/15"
+                          }`}
+                        >
+                          <div className="flex flex-col min-w-0 pr-2">
+                            <span className="font-semibold truncate">{stepRef}</span>
+                            <span className="text-[10px] text-zinc-500 truncate">
+                              Action: {step.action}
+                            </span>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider shrink-0 ${
+                              isCritical
+                                ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                : "bg-white/[0.04] text-zinc-500 border border-white/[0.06]"
+                            }`}
+                          >
+                            {isCritical ? "Critical" : "Standard"}
+                          </span>
+                        </div>
+                      );
+                    }
+                  )}
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+                <button
+                  type="button"
+                  onClick={handleApproveAndMaterialize}
+                  disabled={isMaterializing}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-mono text-xs font-bold transition-all shadow-[0_0_20px_rgba(255,255,255,0.2)] disabled:opacity-50"
+                >
+                  {isMaterializing ? (
+                    <>
+                      <Loader2 size={13} className="animate-spin text-zinc-950" />
+                      <span>Materializing Workflow...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check size={14} className="text-zinc-950" />
+                      <span>Approve & Materialize Workflow</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-full py-2 rounded-xl border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300 font-mono text-xs transition-all"
+                >
+                  Edit Canvas Directly
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleStartOver}
+                  className="w-full py-1 text-center font-mono text-[10px] text-zinc-600 hover:text-zinc-400 transition-colors uppercase tracking-wider"
+                >
+                  Start Over with New Prompt
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

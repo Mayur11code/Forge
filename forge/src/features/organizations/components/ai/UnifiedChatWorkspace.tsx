@@ -92,6 +92,14 @@ export function UnifiedChatWorkspace({ orgSlug }: { orgSlug: string }) {
     [pathname, router, searchParams]
   );
 
+  // Auto-populate query if redirected from global search with ?q=
+  useEffect(() => {
+    const q = searchParams?.get("q");
+    if (q) {
+      setInput(q);
+    }
+  }, [searchParams]);
+
   // Cycle through progressive stages when AI is reasoning
   useEffect(() => {
     let stageInterval: NodeJS.Timeout | null = null;
