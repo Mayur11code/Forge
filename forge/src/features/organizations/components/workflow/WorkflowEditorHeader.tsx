@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
@@ -15,10 +16,14 @@ import {
   PlayCircle,
   Rocket,
   Save,
+  Trash2,
   X,
 } from "lucide-react";
 import RunWorkflowButton from "./RunWorkflowButton";
 import type { WorkflowDiagnosticsReport } from "@/lib/workflow/validation/diagnostics";
+import { ModalPortal } from "../ui/ModalPortal";
+import { deleteWorkflowAction } from "@/app/actions/workflows/workflow";
+import { toast } from "sonner";
 
 interface WorkflowEditorHeaderProps {
   workflowId?: string;
@@ -73,6 +78,7 @@ export default function WorkflowEditorHeader({
   onToggleAiAssistant,
   isAiAssistantOpen = false,
 }: WorkflowEditorHeaderProps) {
+  const router = useRouter();
   const [isEditingName, setIsEditingName] = useState(false);
   const [draftName, setDraftName] = useState(name);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -81,6 +87,27 @@ export default function WorkflowEditorHeader({
   const [draftDesc, setDraftDesc] = useState(description ?? "");
   const descInputRef = useRef<HTMLInputElement>(null);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
+
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDeleteWorkflow = async () => {
+    if (!workflowId || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const res = await deleteWorkflowAction(orgId, workflowId);
+      if (res.success) {
+        toast.success("Workflow deleted successfully.");
+        router.push(`/org/${orgId}/workflows`);
+      } else {
+        toast.error(res.error || "Failed to delete workflow.");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete workflow.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   useEffect(() => {
     setDraftName(name);
@@ -537,8 +564,94 @@ export default function WorkflowEditorHeader({
                 : "Save Workflow"}
             </span>
           </button>
+
+          {/* Delete Workflow (if saved workflow exists) */}
+          {workflowId && (
+            <button
+              type="button"
+              onClick={() => setShowDeleteModal(true)}
+              disabled={isPending || isDeleting}
+              className="flex items-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-mono font-semibold text-rose-400 hover:text-rose-300 transition-all disabled:opacity-40 shadow-sm cursor-pointer"
+              title="Delete this workflow"
+            >
+              <Trash2 size={13} />
+              <span className="hidden sm:inline">Delete</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && (
+        <ModalPortal>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <div
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity"
+              onClick={() => !isDeleting && setShowDeleteModal(false)}
+            />
+            <div className="relative z-10 w-full max-w-md rounded-2xl bg-zinc-950 border border-zinc-800 shadow-2xl p-6 overflow-hidden">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-zinc-100">
+                    Delete Workflow
+                  </h3>
+                  <p className="text-xs text-zinc-400">
+                    This action is permanent and cannot be undone.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800/80 mb-5">
+                <p className="text-xs font-semibold text-zinc-200">{name}</p>
+                {description && (
+                  <p className="text-[11px] text-zinc-400 line-clamp-2 mt-1">
+                    {description}
+                  </p>
+                )}
+                <div className="mt-2 text-[10px] text-zinc-500 font-mono">
+                  ID: {workflowId}
+                </div>
+              </div>
+
+              <p className="text-xs text-zinc-400 mb-5">
+                Deleting this workflow will permanently erase all its published versions, trigger dispatches, and execution run history.
+              </p>
+
+              <div className="flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteModal(false)}
+                  disabled={isDeleting}
+                  className="px-3.5 py-1.5 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 hover:bg-zinc-900 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteWorkflow}
+                  disabled={isDeleting}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white shadow-lg shadow-rose-950/50 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {isDeleting ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Deleting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Workflow</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
     </header>
   );
 }

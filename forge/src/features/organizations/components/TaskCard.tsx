@@ -13,15 +13,24 @@ import {
   ChevronDown,
   Ban,
   Loader2,
+  Trash2,
+  Check,
+  AlertTriangle,
+  X,
 } from "lucide-react";
 import { clsx } from "clsx";
 import { TaskAttachmentsModalClient } from "@/features/attachments/TaskAttachmentModalClient";
 import { updateTaskInOrgAction } from "@/app/actions/Tasks/updateTaskInOrg";
+import { ModalPortal } from "./ui/ModalPortal";
 
 interface TaskCardProps {
   task: Task;
   orgSlug?: string;
   onStatusChange?: (taskId: string, newStatus: TaskStatus) => void;
+  selectable?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (taskId: string) => void;
+  onDelete?: (taskId: string) => Promise<void> | void;
 }
 
 const STATUS_CONFIG: Record<
@@ -58,7 +67,15 @@ const STATUS_CONFIG: Record<
   },
 };
 
-export default function TaskCard({ task, orgSlug, onStatusChange }: TaskCardProps) {
+export default function TaskCard({
+  task,
+  orgSlug,
+  onStatusChange,
+  selectable,
+  isSelected,
+  onToggleSelect,
+  onDelete,
+}: TaskCardProps) {
   const params = useParams();
   const resolvedOrgSlug =
     orgSlug || (typeof params?.orgId === "string" ? params.orgId : "");
@@ -70,9 +87,25 @@ export default function TaskCard({ task, orgSlug, onStatusChange }: TaskCardProp
   const [isPending, startTransition] = useTransition();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const statusConfig = STATUS_CONFIG[currentStatus] || STATUS_CONFIG.TODO;
   const StatusIcon = statusConfig.icon;
+
+  const handleDelete = async () => {
+    if (!onDelete || isDeleting) return;
+    try {
+      setIsDeleting(true);
+      await onDelete(task.id);
+      setShowDeleteModal(false);
+    } catch (err) {
+      console.error("Task deletion failed:", err);
+      setErrorMessage(err instanceof Error ? err.message : "Failed to delete task.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const handleStatusTransition = async (newStatus: TaskStatus) => {
     if (newStatus === currentStatus || isPending) return;
@@ -102,25 +135,73 @@ export default function TaskCard({ task, orgSlug, onStatusChange }: TaskCardProp
   };
 
   return (
-    <div className="group relative flex flex-col h-full bg-zinc-950/60 border border-zinc-800/60 rounded-xl p-5 transition-all duration-300 ease-out hover:bg-zinc-900/60 hover:border-zinc-700/60 hover:-translate-y-0.5 hover:shadow-[0_20px_50px_-20px_rgba(0,0,0,0.8)]">
+    <div
+      className={clsx(
+        "group relative flex flex-col h-full bg-zinc-950/60 border rounded-xl p-5 transition-all duration-300 ease-out hover:bg-zinc-900/60 hover:-translate-y-0.5 hover:shadow-[0_20px_50px_-20px_rgba(0,0,0,0.8)]",
+        isSelected
+          ? "border-blue-500/60 bg-blue-950/10 shadow-[0_0_20px_rgba(59,130,246,0.15)]"
+          : "border-zinc-800/60 hover:border-zinc-700/60"
+      )}
+    >
       {/* Top Decoration Line */}
       <div className="absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-zinc-700/40 to-transparent" />
 
-      {/* Header: Title and Quick Action */}
+      {/* Header: Select Checkbox, Title and Quick Actions */}
       <div className="flex items-start justify-between gap-3 mb-2">
-        <Link
-          href={taskHref}
-          className="text-zinc-100 font-semibold leading-snug hover:text-blue-400 transition-colors flex-1"
-        >
-          {task.title}
-        </Link>
-        <Link
-          href={taskHref}
-          className="text-zinc-500 hover:text-zinc-300 transition-colors shrink-0 p-0.5"
-          title="Open Task"
-        >
-          <ArrowUpRight className="w-4 h-4" />
-        </Link>
+        <div className="flex items-start gap-2.5 flex-1 min-w-0">
+          {selectable && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleSelect?.(task.id);
+              }}
+              className={clsx(
+                "w-4 h-4 rounded border transition-colors flex items-center justify-center shrink-0 mt-0.5 cursor-pointer",
+                isSelected
+                  ? "bg-blue-600 border-blue-500 text-white"
+                  : "border-zinc-700 bg-zinc-900 hover:border-zinc-500 text-transparent"
+              )}
+              aria-label={isSelected ? "Deselect task" : "Select task"}
+            >
+              <Check className="w-3 h-3 stroke-[3]" />
+            </button>
+          )}
+
+          <Link
+            href={taskHref}
+            className="text-zinc-100 font-semibold leading-snug hover:text-blue-400 transition-colors line-clamp-1"
+            title={task.title}
+          >
+            {task.title}
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {onDelete && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowDeleteModal(true);
+              }}
+              disabled={isDeleting}
+              className="text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors p-1 rounded-md cursor-pointer"
+              title="Delete Task"
+              aria-label="Delete task"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          <Link
+            href={taskHref}
+            className="text-zinc-500 hover:text-zinc-300 transition-colors p-1 rounded-md"
+            title="Open Task"
+          >
+            <ArrowUpRight className="w-4 h-4" />
+          </Link>
+        </div>
       </div>
 
       {/* Description: Truncated */}
@@ -217,6 +298,73 @@ export default function TaskCard({ task, orgSlug, onStatusChange }: TaskCardProp
           <TaskAttachmentsModalClient taskId={task.id} taskTitle={task.title} compact />
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && (
+        <ModalPortal>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <div
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity"
+              onClick={() => !isDeleting && setShowDeleteModal(false)}
+            />
+            <div className="relative z-10 w-full max-w-md rounded-2xl bg-zinc-950 border border-zinc-800 shadow-2xl p-6 overflow-hidden">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-zinc-100">
+                    Delete Task
+                  </h3>
+                  <p className="text-xs text-zinc-400">
+                    This action is permanent and cannot be undone.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800/80 mb-5">
+                <p className="text-xs font-medium text-zinc-200 line-clamp-2">
+                  {task.title}
+                </p>
+                {task.description && (
+                  <p className="text-[11px] text-zinc-400 line-clamp-1 mt-1">
+                    {task.description}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteModal(false)}
+                  disabled={isDeleting}
+                  className="px-3.5 py-1.5 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 hover:bg-zinc-900 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={isDeleting}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white shadow-lg shadow-rose-950/50 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {isDeleting ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Deleting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Task</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
     </div>
   );
 }

@@ -28,7 +28,7 @@
   <img src="https://img.shields.io/badge/UploadThing-storage-000?style=for-the-badge" alt="UploadThing" />
   <img src="https://img.shields.io/badge/Resend-email-000?logo=resend&style=for-the-badge" alt="Resend" />
   <img src="https://img.shields.io/badge/Edition-Developer%20Preview-000?style=for-the-badge" alt="Developer Preview" />
-  <img src="https://img.shields.io/badge/Jest-1%2C978%20tests-000?logo=jest&style=for-the-badge" alt="Jest, 1,978 tests (122 suites)" />
+  <img src="https://img.shields.io/badge/Jest-2%2C318%20tests-000?logo=jest&style=for-the-badge" alt="Jest, 2,318 tests (165 suites)" />
 </p>
 
 ---
@@ -144,7 +144,7 @@ flowchart TB
     end
 
     subgraph data["state & storage"]
-        pg[("PostgreSQL<br/>25 models · 36 migrations")]
+        pg[("PostgreSQL<br/>31 models · 42 migrations")]
         pine[("Pinecone<br/>per-org namespaces · dual-table gen")]
         push["Pusher<br/>authorized private channels"]
     end
@@ -200,7 +200,7 @@ invariant lives in each route, not in one place.
 
 ## data model
 
-25 models, 21 enums, PostgreSQL. Every tenant-scoped table hangs off
+31 models, 21 enums, PostgreSQL. Every tenant-scoped table hangs off
 `Organization` directly or reaches it by relation.
 
 | | model | role |
@@ -253,7 +253,7 @@ The schema's inline comments are load-bearing — `contextVersion`,
 | `src/lib/redis/`, `src/lib/pusher/`, `src/lib/emails/` | clients |
 | `src/app/actions/` | server actions; the UI's write surface |
 | `src/app/api/` | route handlers; each authenticates itself |
-| `src/tests/` | 122 suites, 1,978 tests, node environment, in-memory Prisma double, db-guard, real-DB suites |
+| `src/tests/` | 165 suites, 2,318 tests, node environment, in-memory Prisma double, db-guard, real-DB suites |
 
 Tests run against an in-memory Prisma double, and a setup guard makes that
 structural rather than conventional: `jest.setup-db-guard.ts` fails any suite that
@@ -282,7 +282,7 @@ root holds the README, the assets, and the documentation.
 ### database
 
 ```bash
-npx prisma migrate deploy   # 38 applied migrations (including outbox, saga, vector, audit & notifications)
+npx prisma migrate deploy   # 42 applied migrations (including outbox, saga, vector, audit & notifications)
 npm run build               # runs `prisma generate` and compiles Next.js with Turbopack
 ```
 
@@ -325,7 +325,7 @@ use that feature. Three worth knowing about up front:
 ### tests & CI
 
 ```bash
-npm test                                  # 122 suites, 1,978 unit/integration tests
+npm test                                  # 165 suites, 2,318 unit/integration tests
 npm run test:watch
 npm run test:rate-limit:live               # Live Upstash Redis rate-limit verification
 npx playwright test src/tests/e2e/product-acceptance.test.ts # E2E Acceptance Matrix (J1-J10A & G0-G7)
@@ -336,7 +336,7 @@ on every push and pull request to `main`. The pipeline runs under Node 22:
 - `npx prisma generate`
 - `npx next typegen`
 - `npx tsc --noEmit` (strict compile-time verification)
-- `npm test` (all 122 test suites / 1,978 tests)
+- `npm test` (all 165 test suites / 2,318 tests)
 - `npm run lint` (zero ESLint errors)
 
 ---
@@ -394,7 +394,7 @@ This is an authentic systems engineering piece. The following statuses reflect t
 
 **Verification & Codebase Health**
 
-- **Automated Test Matrix:** 122 test suites, 1,978 tests passing (100% pass rate) with in-memory Prisma double (`jest.setup-db-guard.ts`).
+- **Automated Test Matrix:** 165 test suites, 2,318 tests passing (100% pass rate) with in-memory Prisma double (`jest.setup-db-guard.ts`).
 - **Product Acceptance Matrix:** 11 Playwright E2E browser tests passing against live Next.js + Neon PostgreSQL, covering Journeys J1–J8, J9A, J10A and Gates G0–G7 (`src/tests/e2e/product-acceptance.test.ts`).
 - **Real-Database Acceptance:** Dedicated Neon PostgreSQL test suites (`*.realdb.test.ts`) verify physical trigger immutability, outbox concurrency, lease token stealing, and saga compensation rollbacks.
 - **Static Analysis & Types:** Strict TypeScript compilation (`npx tsc --noEmit`) passes cleanly; 0 ESLint errors across the entire codebase.
