@@ -2258,7 +2258,6 @@ const realImplementations = {
   createRun,
   updateRun,
   updateManyRuns,
-  updateManyWorkflows,
   findFirstWorkflow,
   findUniqueWorkflow,
   findManyWorkflows,
