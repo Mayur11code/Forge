@@ -696,7 +696,7 @@ const createWorkflow = async ({ data }: { data: Row }) => {
 };
 
 const updateWorkflow = async ({ where, data }: { where: Row; data: Row }) => {
-  const row = store.workflows.find((w) => w.id === where.id);
+  const row = store.workflows.find((w) => matchesWorkflowWhere(w, where));
   if (!row) throw new Error(`Workflow ${String(where.id)} not found`);
   for (const [key, value] of Object.entries(data)) {
     row[key] = value;
@@ -705,7 +705,7 @@ const updateWorkflow = async ({ where, data }: { where: Row; data: Row }) => {
 };
 
 const deleteWorkflow = async ({ where }: { where: Row }) => {
-  const idx = store.workflows.findIndex((w) => w.id === where.id);
+  const idx = store.workflows.findIndex((w) => matchesWorkflowWhere(w, where));
   if (idx === -1) throw new Error(`Workflow ${String(where.id)} not found`);
   const [removed] = store.workflows.splice(idx, 1);
   return { ...removed };
@@ -718,14 +718,7 @@ const deleteManyWorkflows = async ({ where }: { where?: Row } = {}) => {
     return { count };
   }
   const before = store.workflows.length;
-  store.workflows = store.workflows.filter((w) => {
-    if (where.id && typeof where.id === "object" && Array.isArray((where.id as Row).in)) {
-      if (((where.id as Row).in as string[]).includes(w.id as string)) return false;
-    } else if (where.id !== undefined && w.id === where.id) {
-      return false;
-    }
-    return true;
-  });
+  store.workflows = store.workflows.filter((w) => !matchesWorkflowWhere(w, where));
   return { count: before - store.workflows.length };
 };
 
