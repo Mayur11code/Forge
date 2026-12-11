@@ -402,6 +402,25 @@ This is an authentic systems engineering piece. The following statuses reflect t
 
 ---
 
+## devstats
+
+<p align="center">
+  <img src="https://img.shields.io/badge/TypeScript-134%2C085%20lines-000?logo=typescript&style=for-the-badge" alt="134,085 lines of TypeScript" />
+  <img src="https://img.shields.io/badge/Source-568%20TS%2FTSX%20files-000?style=for-the-badge" alt="568 TS/TSX files" />
+  <img src="https://img.shields.io/badge/Tests-207%20files%20%7C%202%2C318%20cases-000?logo=jest&style=for-the-badge" alt="207 test files, 2,318 cases" />
+  <img src="https://img.shields.io/badge/Commits-401-000?logo=git&style=for-the-badge" alt="401 commits" />
+  <img src="https://img.shields.io/badge/Docs-101%20markdown%20files-000?logo=markdown&style=for-the-badge" alt="101 markdown files" />
+</p>
+
+| Metric | Value | Notes |
+| --- | --- | --- |
+| **TypeScript / TSX** | `134,085` lines | Across `568` tracked `.ts` / `.tsx` files |
+| **Test Coverage** | `207` test files | `2,318` Jest tests across `165` suites |
+| **Repository Footprint** | `738` tracked files | Includes `101` Markdown architecture & dev-log docs |
+| **Commit History** | `401` commits | Active development since `2026-01-18` |
+
+---
+
 ## documentation
 
 The architecture is documented separately from the code, and the docs are the
