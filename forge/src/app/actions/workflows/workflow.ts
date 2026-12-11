@@ -558,3 +558,114 @@ export async function toggleWorkflowActiveAction(
     return { success: false, error: "Failed to update workflow active state." };
   }
 }
+
+// ------------------------------------------------------------------
+// DELETE WORKFLOW(S)
+// ------------------------------------------------------------------
+export interface DeleteWorkflowActionResult {
+  success: boolean;
+  workflowId?: string;
+  error?: string;
+}
+
+export interface DeleteMultipleWorkflowsActionResult {
+  success: boolean;
+  deletedCount?: number;
+  deletedIds?: string[];
+  error?: string;
+}
+
+export async function deleteWorkflowAction(
+  orgslug: string,
+  workflowId: string,
+): Promise<DeleteWorkflowActionResult> {
+  try {
+    const access = await getOrgAccess(orgslug);
+    if (!access) return { success: false, error: "Unauthorized" };
+
+    const orgId = access.organization.id;
+
+    const existing = await db.workflow.findFirst({
+      where: { id: workflowId, orgId },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      return { success: false, error: "Workflow not found in this organization." };
+    }
+
+    await db.$transaction(async (tx) => {
+      // Break circular FK with WorkflowVersion before deleting
+      await tx.workflow.update({
+        where: { id: workflowId },
+        data: { publishedVersionId: null },
+      });
+      await tx.workflow.delete({
+        where: { id: workflowId },
+      });
+    });
+
+    revalidatePath(`/org/${orgslug}/workflows`);
+    return { success: true, workflowId };
+  } catch (error) {
+    console.error("Failed to delete workflow:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to delete workflow.",
+    };
+  }
+}
+
+export async function deleteMultipleWorkflowsAction(
+  orgslug: string,
+  workflowIds: string[],
+): Promise<DeleteMultipleWorkflowsActionResult> {
+  try {
+    const access = await getOrgAccess(orgslug);
+    if (!access) return { success: false, error: "Unauthorized" };
+
+    if (!Array.isArray(workflowIds) || workflowIds.length === 0) {
+      return { success: false, error: "No workflows specified for deletion." };
+    }
+
+    const orgId = access.organization.id;
+    const targetIds = workflowIds.slice(0, 50);
+
+    const workflows = await db.workflow.findMany({
+      where: {
+        id: { in: targetIds },
+        orgId,
+      },
+      select: { id: true },
+    });
+
+    const authorizedIds = workflows.map((w) => w.id);
+    if (authorizedIds.length === 0) {
+      return { success: true, deletedCount: 0, deletedIds: [] };
+    }
+
+    await db.$transaction(async (tx) => {
+      // Break circular FKs
+      await tx.workflow.updateMany({
+        where: { id: { in: authorizedIds } },
+        data: { publishedVersionId: null },
+      });
+      await tx.workflow.deleteMany({
+        where: { id: { in: authorizedIds } },
+      });
+    });
+
+    revalidatePath(`/org/${orgslug}/workflows`);
+    return {
+      success: true,
+      deletedCount: authorizedIds.length,
+      deletedIds: authorizedIds,
+    };
+  } catch (error) {
+    console.error("Failed to delete multiple workflows:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to delete workflows.",
+    };
+  }
+}

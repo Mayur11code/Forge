@@ -476,6 +476,18 @@ describe("trigger references (fail closed)", () => {
     });
     expect(codes(result)).toEqual(["MALFORMED_REFERENCE"]);
   });
+
+  it("accepts declared trigger outputs like projectId and taskId without requiring dependsOn", () => {
+    const result = issues({
+      c: createStep({
+        inputs: {
+          title: "Follow-up on {{trigger.outputs.taskId}}",
+          projectId: "{{trigger.outputs.projectId}}",
+        },
+      }),
+    });
+    expect(result).toEqual([]);
+  });
 });
 
 describe("prototype-sensitive paths", () => {

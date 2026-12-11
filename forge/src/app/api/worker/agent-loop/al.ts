@@ -38,6 +38,13 @@ export async function handleAgentLoop({
 }: AgentLoopWorkerEvent): Promise<void> {
   const { sessionId, expectedStep } = event.data;
 
+  let pendingToolExecution: {
+    orgId: string;
+    sessionId: string;
+    executionId: string;
+    expectedStep: number;
+  } | null = null;
+
   const acquired = await withAgentSessionLock(
     sessionId,
     async () => {
@@ -179,29 +186,15 @@ export async function handleAgentLoop({
               break;
             }
 
-            // READ_ONLY: no user gate. The dispatch intent is already durable
-            // (committed with the row above); dispatch outbox to QStash and trigger tool worker.
+            // READ_ONLY: no user gate. Schedule in-process tool execution
+            // to run AFTER the session lock is released below, avoiding lock contention.
             if (process.env.NODE_ENV !== "test") {
-              import("@/lib/ai/agent/outbox").then(({ dispatchOutboxBatch }) => {
-                dispatchOutboxBatch(10).catch((err) => {
-                  console.warn("[AGENT LOOP] Outbox dispatch warning:", err);
-                });
-              });
-
-              import("@/lib/ai/agent/tool-worker").then(({ handleToolExecution }) => {
-                handleToolExecution({
-                  event: {
-                    data: {
-                      orgId: session.orgId,
-                      sessionId: session.id,
-                      executionId: execution.id,
-                      expectedStep: expectedStep + 1,
-                    },
-                  },
-                }).catch((err) => {
-                  console.warn("[AGENT LOOP] In-process tool execution error:", err);
-                });
-              });
+              pendingToolExecution = {
+                orgId: session.orgId,
+                sessionId: session.id,
+                executionId: execution.id,
+                expectedStep: expectedStep + 1,
+              };
             }
 
             break;
@@ -291,6 +284,25 @@ export async function handleAgentLoop({
     console.info(
       `[AGENT] Session ${sessionId} is already being processed.`,
     );
+  }
+
+  // Dispatch in-process tool execution AFTER session lock has been released
+  if (pendingToolExecution && process.env.NODE_ENV !== "test") {
+    import("@/lib/ai/agent/outbox").then(({ dispatchOutboxBatch }) => {
+      dispatchOutboxBatch(10).catch((err) => {
+        console.warn("[AGENT LOOP] Outbox dispatch warning:", err);
+      });
+    });
+
+    import("@/lib/ai/agent/tool-worker").then(({ handleToolExecution }) => {
+      handleToolExecution({
+        event: {
+          data: pendingToolExecution!,
+        },
+      }).catch((err) => {
+        console.warn("[AGENT LOOP] In-process tool execution error:", err);
+      });
+    });
   }
 }
 

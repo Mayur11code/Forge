@@ -568,7 +568,13 @@ const updateManyWorkflows = async ({ where, data }: { where: Row; data: Row }) =
 };
 
 function matchesWorkflowWhere(row: Row, where: Row): boolean {
-  if (where.id !== undefined && row.id !== where.id) return false;
+  if (where.id !== undefined) {
+    if (where.id && typeof where.id === "object" && Array.isArray((where.id as Row).in)) {
+      if (!((where.id as Row).in as string[]).includes(row.id as string)) return false;
+    } else if (row.id !== where.id) {
+      return false;
+    }
+  }
   if (where.orgId !== undefined && row.orgId !== where.orgId) return false;
   if (where.isActive !== undefined && row.isActive !== where.isActive) return false;
   if (where.draftRevision !== undefined && row.draftRevision !== where.draftRevision) {
@@ -687,6 +693,40 @@ const createWorkflow = async ({ data }: { data: Row }) => {
 
   store.workflows.push(row);
   return { ...row };
+};
+
+const updateWorkflow = async ({ where, data }: { where: Row; data: Row }) => {
+  const row = store.workflows.find((w) => w.id === where.id);
+  if (!row) throw new Error(`Workflow ${String(where.id)} not found`);
+  for (const [key, value] of Object.entries(data)) {
+    row[key] = value;
+  }
+  return { ...row };
+};
+
+const deleteWorkflow = async ({ where }: { where: Row }) => {
+  const idx = store.workflows.findIndex((w) => w.id === where.id);
+  if (idx === -1) throw new Error(`Workflow ${String(where.id)} not found`);
+  const [removed] = store.workflows.splice(idx, 1);
+  return { ...removed };
+};
+
+const deleteManyWorkflows = async ({ where }: { where?: Row } = {}) => {
+  if (!where) {
+    const count = store.workflows.length;
+    store.workflows.length = 0;
+    return { count };
+  }
+  const before = store.workflows.length;
+  store.workflows = store.workflows.filter((w) => {
+    if (where.id && typeof where.id === "object" && Array.isArray((where.id as Row).in)) {
+      if (((where.id as Row).in as string[]).includes(w.id as string)) return false;
+    } else if (where.id !== undefined && w.id === where.id) {
+      return false;
+    }
+    return true;
+  });
+  return { count: before - store.workflows.length };
 };
 
 const createWorkflowVersion = async ({ data }: { data: Row }) => {
@@ -1969,8 +2009,11 @@ type PrismaDouble = {
     findFirst: jest.Mock;
     findUnique: jest.Mock;
     findMany: jest.Mock;
+    update: jest.Mock;
     updateMany: jest.Mock;
     create: jest.Mock;
+    delete: jest.Mock;
+    deleteMany: jest.Mock;
   };
   workflowVersion: {
     create: jest.Mock;
@@ -2094,8 +2137,11 @@ export const prismaDouble: PrismaDouble = {
     findFirst: jest.fn(findFirstWorkflow),
     findUnique: jest.fn(findUniqueWorkflow),
     findMany: jest.fn(findManyWorkflows),
+    update: jest.fn(updateWorkflow),
     updateMany: jest.fn(updateManyWorkflows),
     create: jest.fn(createWorkflow),
+    delete: jest.fn(deleteWorkflow),
+    deleteMany: jest.fn(deleteManyWorkflows),
   },
 
   workflowVersion: {
@@ -2216,7 +2262,11 @@ const realImplementations = {
   findFirstWorkflow,
   findUniqueWorkflow,
   findManyWorkflows,
+  updateWorkflow,
+  updateManyWorkflows,
   createWorkflow,
+  deleteWorkflow,
+  deleteManyWorkflows,
   createWorkflowVersion,
   findFirstWorkflowVersion,
   findUniqueWorkflowVersion,
@@ -2292,8 +2342,11 @@ export function restoreWorkflowDouble(): void {
   prismaDouble.workflow.findFirst.mockImplementation(realImplementations.findFirstWorkflow);
   prismaDouble.workflow.findUnique.mockImplementation(realImplementations.findUniqueWorkflow);
   prismaDouble.workflow.findMany.mockImplementation(realImplementations.findManyWorkflows);
+  prismaDouble.workflow.update.mockImplementation(realImplementations.updateWorkflow);
   prismaDouble.workflow.updateMany.mockImplementation(realImplementations.updateManyWorkflows);
   prismaDouble.workflow.create.mockImplementation(realImplementations.createWorkflow);
+  prismaDouble.workflow.delete.mockImplementation(realImplementations.deleteWorkflow);
+  prismaDouble.workflow.deleteMany.mockImplementation(realImplementations.deleteManyWorkflows);
   prismaDouble.workflowVersion.create.mockImplementation(realImplementations.createWorkflowVersion);
   prismaDouble.workflowVersion.findFirst.mockImplementation(realImplementations.findFirstWorkflowVersion);
   prismaDouble.workflowVersion.findUnique.mockImplementation(realImplementations.findUniqueWorkflowVersion);

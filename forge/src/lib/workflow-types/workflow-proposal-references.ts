@@ -118,18 +118,17 @@ export const RESERVED_REFERENCE_SOURCES: readonly string[] = [
 /**
  * Statically-verifiable `trigger.outputs.*` fields.
  *
- * Empty on purpose, and this is the honest state of the repository: `triggerData`
- * is an unconstrained `Record<string, JsonValue>` (`execution/trigger.ts:12,25`)
- * and a `WorkflowProposal` carries no trigger identifier, so no field can be
- * shown to exist for a given proposal. `AVAILABLE_TRIGGERS` in `registry.ts` is
- * UI presentation keyed by event id, not a proposal-addressable contract. The
- * trigger path is therefore handled specially (no `dependsOn` is required of it)
- * and fails closed: an unestablished field is rejected rather than allowed.
+ * Sourced from the authoritative trigger definitions (AVAILABLE_TRIGGERS in registry.ts):
+ * `taskId` and `projectId` are standard outputs provided by task and project lifecycle triggers
+ * (task.created, task.updated, task.completed, project.created), allowing action steps to
+ * dynamically target the triggering project or task across all projects in the organization.
  *
- * If a real trigger-output contract is added later, list its fields here; the
- * check below already reads from this list.
+ * Any unlisted field fails closed (UNKNOWN_OUTPUT).
  */
-export const STATIC_TRIGGER_OUTPUT_FIELDS: readonly string[] = [];
+export const STATIC_TRIGGER_OUTPUT_FIELDS: readonly string[] = [
+  "taskId",
+  "projectId",
+];
 
 /** The two parts of a scanned string: recognized references and a malformed flag. */
 export type ExtractedReferences = {
