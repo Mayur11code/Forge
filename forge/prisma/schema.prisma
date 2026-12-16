@@ -430,20 +430,44 @@ comments      Comment[]
 
 
 model User {
-  id          String       @id @default(cuid())
-  email       String       @unique
-  name        String?
-  password    String?
-  image       String?
+  id            String       @id @default(cuid())
+  email         String       @unique
+  emailVerified DateTime?
+  name          String?
+  password      String?
+  image         String?
 
-  memberships Membership[]
-  tasks       Task[]       @relation("UserTasks")
-  comments    Comment[]
+  accounts      Account[]
+  memberships   Membership[]
+  tasks         Task[]       @relation("UserTasks")
+  comments      Comment[]
   agentSessions AgentSession[]
   createdApiKeys OrganizationApiKey[]
   securityAuditEvents SecurityAuditEvent[]
   notifications       Notification[]
   notificationPreferences NotificationPreference[]
+}
+
+model Account {
+  id                String   @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?  @db.Text
+  access_token      String?  @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?  @db.Text
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model Project {
