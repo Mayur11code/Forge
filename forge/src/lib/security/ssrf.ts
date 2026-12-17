@@ -6,12 +6,15 @@
 // 1. Strict blocked IP ranges:
 //    - Loopback: 127.0.0.0/8, ::1/128
 //    - Cloud metadata: 169.254.0.0/16, fe80::/10
+//    - Deprecated site-local IPv6: fec0::/10
 //    - RFC 1918 Private subnets: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
 //    - Unique local IPv6: fc00::/7
 //    - Carrier-grade NAT: 100.64.0.0/10
-//    - Current network / unspecified: 0.0.0.0/8, ::/128
+//    - Current network / unspecified / IPv4-compatible: 0.0.0.0/8, ::/96
 //    - Multicast & Broadcast: 224.0.0.0/4, 255.255.255.255/32, ff00::/8
 //    - IPv4-mapped IPv6: ::ffff:0:0/96 (unwrapped and classified)
+//    - IPv4-translated / NAT64 / 6to4 / Teredo transition ranges:
+//      ::ffff:0:0:0/96, 64:ff9b::/96, 64:ff9b:1::/48, 2002::/16, 2001::/32
 // 2. DNS Rebinding Mitigation (TOCTOU Defense):
 //    - Hostname pre-resolved with all A and AAAA records.
 //    - All resolved IPs validated against blocklist.
@@ -178,11 +181,10 @@ export function isIpAllowed(rawIp: string): boolean {
     const words = parseIPv6Words(ip);
     if (!words) return false;
 
-    // ::/128 (Unspecified)
-    if (words.every((w) => w === 0)) return false;
-
-    // ::1/128 (Loopback)
-    if (words.slice(0, 7).every((w) => w === 0) && words[7] === 1) return false;
+    // ::/96 (Unspecified ::/128, Loopback ::1/128, and deprecated IPv4-compatible IPv6)
+    if (words[0] === 0 && words[1] === 0 && words[2] === 0 && words[3] === 0 && words[4] === 0 && words[5] === 0) {
+      return false;
+    }
 
     // ::ffff:0:0/96 (IPv4-mapped IPv6)
     if (words[0] === 0 && words[1] === 0 && words[2] === 0 && words[3] === 0 && words[4] === 0 && words[5] === 0xffff) {
@@ -190,8 +192,36 @@ export function isIpAllowed(rawIp: string): boolean {
       return isIpAllowed(v4);
     }
 
+    // ::ffff:0:0:0/96 (IPv4-translated IPv6)
+    if (words[0] === 0 && words[1] === 0 && words[2] === 0 && words[3] === 0 && words[4] === 0xffff && words[5] === 0) {
+      return false;
+    }
+
+    // 64:ff9b::/96 (NAT64 well-known prefix)
+    if (words[0] === 0x0064 && words[1] === 0xff9b && words[2] === 0 && words[3] === 0 && words[4] === 0 && words[5] === 0) {
+      return false;
+    }
+
+    // 64:ff9b:1::/48 (NAT64 local-use prefix)
+    if (words[0] === 0x0064 && words[1] === 0xff9b && words[2] === 0x0001) {
+      return false;
+    }
+
+    // 2002::/16 (6to4 IPv6 transition prefix)
+    if (words[0] === 0x2002) {
+      return false;
+    }
+
+    // 2001::/32 (Teredo IPv6 tunneling prefix)
+    if (words[0] === 0x2001 && words[1] === 0x0000) {
+      return false;
+    }
+
     // fe80::/10 (Link-local unicast & cloud metadata)
     if ((words[0] & 0xffc0) === 0xfe80) return false;
+
+    // fec0::/10 (Deprecated IPv6 site-local)
+    if ((words[0] & 0xffc0) === 0xfec0) return false;
 
     // fc00::/7 (Unique local address / ULA - private IPv6)
     if ((words[0] & 0xfe00) === 0xfc00) return false;
@@ -400,9 +430,19 @@ export async function ssrfFetch(
         ...headers,
         Host: url.host,
       },
-      lookup: (_hostname, _opts, callback) => {
+      lookup: (_hostname, opts, callback) => {
         // Enforces exact socket pinning: never performs a second unvalidated DNS query!
-        callback(null, pinnedIp, isIpv6 ? 6 : 4);
+        const family = isIpv6 ? 6 : 4;
+        if (typeof opts === "object" && opts !== null && opts.all) {
+          (
+            callback as unknown as (
+              err: NodeJS.ErrnoException | null,
+              addresses: Array<{ address: string; family: number }>,
+            ) => void
+          )(null, [{ address: pinnedIp, family }]);
+          return;
+        }
+        callback(null, pinnedIp, family);
       },
       // Preserves TLS hostname verification and SNI
       servername: url.hostname,
