@@ -8,7 +8,7 @@ import { authConfig } from "./auth.config";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
-  debug: true,
+  debug: process.env.NODE_ENV === "development",
   adapter: PrismaAdapter(db),
 
   session: {
@@ -29,8 +29,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             return null;
           }
 
+          const normalizedEmail = String(credentials.email).trim().toLowerCase();
           const user = await db.user.findUnique({
-            where: { email: credentials.email as string },
+            where: { email: normalizedEmail },
           });
 
           // No user OR OAuth-only user
@@ -80,8 +81,27 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return session;
     },
 
-    // ✅ Neutral post-login redirect
-    async redirect({ baseUrl }) {
+    // ✅ Safe post-login redirect (preserves same-origin callbackUrl, e.g. /invite/[token])
+    async redirect({ url, baseUrl }) {
+      if (url.startsWith("/") && !url.startsWith("//") && !url.includes("\\")) {
+        if (url === "/login" || url === "/signup") {
+          return `${baseUrl}/router`;
+        }
+        return `${baseUrl}${url}`;
+      }
+
+      try {
+        const parsed = new URL(url);
+        if (parsed.origin === baseUrl) {
+          if (parsed.pathname === "/login" || parsed.pathname === "/signup") {
+            return `${baseUrl}/router`;
+          }
+          return parsed.toString();
+        }
+      } catch {
+        // Invalid URL -> fall back to /router
+      }
+
       return `${baseUrl}/router`;
     },
   },
