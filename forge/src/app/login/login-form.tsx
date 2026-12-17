@@ -4,22 +4,46 @@ import { signIn } from "next-auth/react";
 import { useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, ArrowRight, Loader2, ShieldCheck, Database, GitBranch } from "lucide-react";
+import { GoogleOAuthButton } from "@/components/auth/GoogleOAuthButton";
+
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  OAuthAccountNotLinked:
+    "An account with this email already exists using a password. Sign in with your email and password instead.",
+  AccessDenied:
+    "Google sign-in was denied or your Google email address is not verified.",
+  Configuration:
+    "Google OAuth is not configured on this server yet. Sign in with email and password or configure OAuth credentials.",
+  OAuthCallbackError:
+    "Google authentication failed during callback. Please try again.",
+  OAuthSignin:
+    "Unable to initiate Google sign-in. Please try again.",
+  OAuthCreateAccount:
+    "Could not create your account from your Google profile. Please try again.",
+};
 
 interface LoginFormProps {
   callbackUrl?: string;
   registered?: boolean;
   defaultEmail?: string;
+  error?: string;
 }
 
 export function LoginFormComponent({
   callbackUrl,
   registered,
   defaultEmail = "",
+  error,
 }: LoginFormProps) {
   const [email, setEmail] = useState(defaultEmail);
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isOAuthLoading, setIsOAuthLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(() => {
+    if (!error) return null;
+    return OAUTH_ERROR_MESSAGES[error] ?? "Authentication failed. Please try again.";
+  });
+
+  const isBusy = isLoading || isOAuthLoading;
 
   const handleCredentialsLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,6 +207,30 @@ export function LoginFormComponent({
             </div>
           )}
 
+          {/* Google OAuth */}
+          <div className="space-y-4">
+            <GoogleOAuthButton
+              callbackUrl={callbackUrl}
+              disabled={isBusy}
+              onAuthStart={() => {
+                setErrorMessage(null);
+                setIsOAuthLoading(true);
+              }}
+              onAuthError={(msg) => {
+                setIsOAuthLoading(false);
+                setErrorMessage(msg);
+              }}
+            />
+
+            <div className="flex items-center gap-3">
+              <div className="h-px flex-1 bg-white/[0.08]" />
+              <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-zinc-500">
+                Or continue with email
+              </span>
+              <div className="h-px flex-1 bg-white/[0.08]" />
+            </div>
+          </div>
+
           {/* Form */}
           <form onSubmit={handleCredentialsLogin} className="space-y-4">
             <div>
@@ -201,7 +249,7 @@ export function LoginFormComponent({
                 className="w-full px-3.5 py-2.5 bg-black/60 border border-white/[0.12] hover:border-white/30 focus:border-white focus:ring-1 focus:ring-white/20 text-zinc-100 placeholder:text-zinc-600 font-mono text-xs sm:text-sm transition-all duration-200 outline-none disabled:opacity-50"
                 placeholder="developer@company.com"
                 required
-                disabled={isLoading}
+                disabled={isBusy}
               />
             </div>
 
@@ -223,12 +271,12 @@ export function LoginFormComponent({
                 className="w-full px-3.5 py-2.5 bg-black/60 border border-white/[0.12] hover:border-white/30 focus:border-white focus:ring-1 focus:ring-white/20 text-zinc-100 placeholder:text-zinc-600 font-mono text-xs sm:text-sm transition-all duration-200 outline-none disabled:opacity-50"
                 placeholder="••••••••••••"
                 required
-                disabled={isLoading}
+                disabled={isBusy}
               />
             </div>
 
             <button
-              disabled={isLoading}
+              disabled={isBusy}
               type="submit"
               className="w-full py-3 px-4 mt-3 bg-zinc-100 hover:bg-white active:bg-zinc-200 text-zinc-950 font-mono text-xs font-semibold tracking-wider transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:shadow-[0_4px_25px_rgba(255,255,255,0.18)] active:translate-y-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none flex items-center justify-center gap-2 group cursor-pointer"
             >

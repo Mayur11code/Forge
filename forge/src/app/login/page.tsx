@@ -10,7 +10,12 @@ export const metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ callbackUrl?: string; registered?: string; email?: string }>;
+  searchParams?: Promise<{
+    callbackUrl?: string;
+    registered?: string;
+    email?: string;
+    error?: string;
+  }>;
 }) {
   const sp = searchParams ? await searchParams : {};
 
@@ -86,6 +91,7 @@ export default async function LoginPage({
           callbackUrl={sp.callbackUrl}
           registered={sp.registered === "true"}
           defaultEmail={sp.email}
+          error={sp.error}
         />
       </main>
 

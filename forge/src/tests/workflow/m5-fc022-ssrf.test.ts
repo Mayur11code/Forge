@@ -94,6 +94,34 @@ describe("M5 FC-022: SSRF Defense Engine & http.request Action", () => {
       expect(isIpAllowed("224.0.0.1")).toBe(false);
       expect(isIpAllowed("ff02::1")).toBe(false);
     });
+
+    it("blocks IPv6 transition, IPv4-compatible, IPv4-translated, and deprecated site-local ranges", () => {
+      // ::/96 (unspecified & IPv4-compatible)
+      expect(isIpAllowed("::")).toBe(false);
+      expect(isIpAllowed("::127.0.0.1")).toBe(false);
+      expect(isIpAllowed("::169.254.169.254")).toBe(false);
+
+      // ::ffff:0:0:0/96 (IPv4-translated)
+      expect(isIpAllowed("::ffff:0:127.0.0.1")).toBe(false);
+      expect(isIpAllowed("::ffff:0:169.254.169.254")).toBe(false);
+
+      // 64:ff9b::/96 & 64:ff9b:1::/48 (NAT64)
+      expect(isIpAllowed("64:ff9b::169.254.169.254")).toBe(false);
+      expect(isIpAllowed("64:ff9b::7f00:1")).toBe(false);
+      expect(isIpAllowed("64:ff9b:1::1")).toBe(false);
+      expect(isIpAllowed("64:ff9b:1:cafe::127.0.0.1")).toBe(false);
+
+      // 2002::/16 (6to4)
+      expect(isIpAllowed("2002:7f00:0001::1")).toBe(false);
+      expect(isIpAllowed("2002:a9fe:a9fe::1")).toBe(false);
+
+      // 2001::/32 (Teredo)
+      expect(isIpAllowed("2001:0:4136:e378:8000:63bf:3fff:fdd2")).toBe(false);
+
+      // fec0::/10 (deprecated site-local)
+      expect(isIpAllowed("fec0::1")).toBe(false);
+      expect(isIpAllowed("feff::1")).toBe(false);
+    });
   });
 
   describe("Destination Validation & Anti-DNS Rebinding (validateDestinationUrl)", () => {
@@ -125,6 +153,54 @@ describe("M5 FC-022: SSRF Defense Engine & http.request Action", () => {
       const res = await validateDestinationUrl("https://example.com/api/webhook", mockDns);
       expect(res.pinnedIp).toBe("93.184.216.34");
       expect(res.url.hostname).toBe("example.com");
+    });
+
+    it("supports both { all: true } and single-address custom lookup calls in ssrfFetch", async () => {
+      const capturedLookups: Array<http.RequestOptions["lookup"]> = [];
+      const mockTransport = jest.fn().mockImplementation((opts: http.RequestOptions, cb) => {
+        capturedLookups.push(opts.lookup);
+        const req = new EventEmitter() as http.ClientRequest;
+        req.setTimeout = jest.fn();
+        req.write = jest.fn();
+        req.end = jest.fn().mockImplementation(() => {
+          const res = new EventEmitter() as http.IncomingMessage;
+          res.statusCode = 200;
+          res.headers = { "content-type": "application/json" };
+          cb(res);
+          res.emit("data", Buffer.from(JSON.stringify({ ok: true })));
+          res.emit("end");
+        });
+        req.destroy = jest.fn();
+        return req;
+      });
+
+      // 1. IPv4 pinned lookup
+      await ssrfFetch("https://example.com/v4", {
+        customTransport: mockTransport as unknown as typeof http.request,
+        customDnsResolver: async () => ["93.184.216.34"],
+      });
+
+      const v4Lookup = capturedLookups[0]!;
+      const singleCb = jest.fn();
+      v4Lookup("example.com", {}, singleCb);
+      expect(singleCb).toHaveBeenCalledWith(null, "93.184.216.34", 4);
+
+      const allCb = jest.fn();
+      v4Lookup("example.com", { all: true }, allCb);
+      expect(allCb).toHaveBeenCalledWith(null, [{ address: "93.184.216.34", family: 4 }]);
+
+      // 2. IPv6 pinned lookup
+      await ssrfFetch("https://example.com/v6", {
+        customTransport: mockTransport as unknown as typeof http.request,
+        customDnsResolver: async () => ["2606:4700:4700::1111"],
+      });
+
+      const v6Lookup = capturedLookups[1]!;
+      const v6AllCb = jest.fn();
+      v6Lookup("example.com", { all: true }, v6AllCb);
+      expect(v6AllCb).toHaveBeenCalledWith(null, [
+        { address: "2606:4700:4700::1111", family: 6 },
+      ]);
     });
   });
 

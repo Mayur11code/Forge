@@ -5,6 +5,7 @@ import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { Eye, EyeOff, AlertCircle, ArrowRight, Loader2, Sparkles, KeyRound, Building2 } from "lucide-react";
 import { registerUser } from "@/app/actions/user/registerUser";
+import { GoogleOAuthButton } from "@/components/auth/GoogleOAuthButton";
 
 interface SignupFormProps {
   inviteToken?: string;
@@ -19,7 +20,13 @@ export function SignupFormComponent({ inviteToken, callbackUrl }: SignupFormProp
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isOAuthLoading, setIsOAuthLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isBusy = isLoading || isOAuthLoading;
+  const oauthCallbackUrl = inviteToken?.trim()
+    ? `/invite/${encodeURIComponent(inviteToken.trim())}`
+    : callbackUrl || "/router";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -218,6 +225,30 @@ export function SignupFormComponent({ inviteToken, callbackUrl }: SignupFormProp
             </div>
           )}
 
+          {/* Google OAuth */}
+          <div className="space-y-4">
+            <GoogleOAuthButton
+              callbackUrl={oauthCallbackUrl}
+              disabled={isBusy}
+              onAuthStart={() => {
+                setErrorMessage(null);
+                setIsOAuthLoading(true);
+              }}
+              onAuthError={(msg) => {
+                setIsOAuthLoading(false);
+                setErrorMessage(msg);
+              }}
+            />
+
+            <div className="flex items-center gap-3">
+              <div className="h-px flex-1 bg-white/[0.08]" />
+              <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-zinc-500">
+                Or register with email
+              </span>
+              <div className="h-px flex-1 bg-white/[0.08]" />
+            </div>
+          </div>
+
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -235,7 +266,7 @@ export function SignupFormComponent({ inviteToken, callbackUrl }: SignupFormProp
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Alex Smith"
                 required
-                disabled={isLoading}
+                disabled={isBusy}
                 className="w-full px-3.5 py-2.5 bg-black/60 border border-white/[0.12] hover:border-white/30 focus:border-white focus:ring-1 focus:ring-white/20 text-zinc-100 placeholder:text-zinc-600 font-mono text-xs sm:text-sm transition-all duration-200 outline-none disabled:opacity-50"
               />
             </div>
@@ -255,7 +286,7 @@ export function SignupFormComponent({ inviteToken, callbackUrl }: SignupFormProp
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="developer@company.com"
                 required
-                disabled={isLoading}
+                disabled={isBusy}
                 className="w-full px-3.5 py-2.5 bg-black/60 border border-white/[0.12] hover:border-white/30 focus:border-white focus:ring-1 focus:ring-white/20 text-zinc-100 placeholder:text-zinc-600 font-mono text-xs sm:text-sm transition-all duration-200 outline-none disabled:opacity-50"
               />
             </div>
@@ -277,7 +308,7 @@ export function SignupFormComponent({ inviteToken, callbackUrl }: SignupFormProp
                   placeholder="••••••••••••"
                   required
                   minLength={8}
-                  disabled={isLoading}
+                  disabled={isBusy}
                   className="w-full px-3.5 py-2.5 pr-10 bg-black/60 border border-white/[0.12] hover:border-white/30 focus:border-white focus:ring-1 focus:ring-white/20 text-zinc-100 placeholder:text-zinc-600 font-mono text-xs sm:text-sm transition-all duration-200 outline-none disabled:opacity-50"
                 />
                 <button
@@ -308,7 +339,7 @@ export function SignupFormComponent({ inviteToken, callbackUrl }: SignupFormProp
                   placeholder="••••••••••••"
                   required
                   minLength={8}
-                  disabled={isLoading}
+                  disabled={isBusy}
                   className="w-full px-3.5 py-2.5 pr-10 bg-black/60 border border-white/[0.12] hover:border-white/30 focus:border-white focus:ring-1 focus:ring-white/20 text-zinc-100 placeholder:text-zinc-600 font-mono text-xs sm:text-sm transition-all duration-200 outline-none disabled:opacity-50"
                 />
                 <button
@@ -324,7 +355,7 @@ export function SignupFormComponent({ inviteToken, callbackUrl }: SignupFormProp
 
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isBusy}
               className="w-full py-3 px-4 mt-3 bg-zinc-100 hover:bg-white active:bg-zinc-200 text-zinc-950 font-mono text-xs font-semibold tracking-wider transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:shadow-[0_4px_25px_rgba(255,255,255,0.18)] active:translate-y-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none flex items-center justify-center gap-2 group cursor-pointer"
             >
               {isLoading ? (

@@ -1,3 +1,6 @@
 .vercel
 pp.md
-docs/pp.md
+/docs/
+/forge/docs/
+*TRACKER*.md
+*-tracker.md
