@@ -298,20 +298,27 @@ export function InteractiveWorkflowShowcase() {
                     setActiveStepIndex(0);
                     simulationTimerRef.current = setTimeout(() => {
                       setNodes((prev) =>
-                        prev.map((n, i) =>
-                          i === 0
-                            ? {
-                                ...n,
-                                status: "compensated",
-                                description: "Transaction aborted & dead-lettered",
-                              }
-                            : n
-                        )
+                        prev.map((n, i) => (i === 0 ? { ...n, status: "compensating" } : n))
                       );
-                      appendLog("✓ Reverse saga rollback complete: All causal side-effects compensated (100% invariant guarantee).");
-                      setIsSimulating(false);
-                      setActiveStepIndex(-1);
-                    }, 850);
+                      appendLog("↩ Compensating Step 1: Aborting CDC outbox trigger & dead-lettering...");
+
+                      simulationTimerRef.current = setTimeout(() => {
+                        setNodes((prev) =>
+                          prev.map((n, i) =>
+                            i === 0
+                              ? {
+                                  ...n,
+                                  status: "compensated",
+                                  description: "Transaction aborted & dead-lettered",
+                                }
+                              : n
+                          )
+                        );
+                        appendLog("✓ Reverse saga rollback complete: All causal side-effects compensated (100% invariant guarantee).");
+                        setIsSimulating(false);
+                        setActiveStepIndex(-1);
+                      }, 750);
+                    }, 700);
                   }, 850);
                 }, 800);
               }, 900);

@@ -80,11 +80,11 @@ const STATUS_STYLES: Record<
     glyph: "!",
   },
   compensating: {
-    stroke: "#fbbf24",
-    fill: "#1f1507",
-    glow: "rgba(251,191,36,0.24)",
-    badgeText: "#fde68a",
-    rippleColor: "#fbbf24",
+    stroke: "#fb7185",
+    fill: "#220a12",
+    glow: "rgba(251,113,133,0.28)",
+    badgeText: "#fecdd3",
+    rippleColor: "#fb7185",
     glyph: "↩",
   },
   compensated: {
@@ -112,9 +112,18 @@ export function DagExecutionView({
   simMode,
   activeStepIndex,
 }: DagExecutionViewProps) {
+  const hasRollbackStarted =
+    simMode === "rollback" &&
+    nodes.some(
+      (n) =>
+        n.status === "error" ||
+        n.status === "compensating" ||
+        n.status === "compensated"
+    );
+
   const statusPill = isSimulating
-    ? simMode === "rollback"
-      ? { label: "REVERSE SAGA", dot: "bg-amber-300 animate-ping", text: "text-amber-200" }
+    ? hasRollbackStarted
+      ? { label: "REVERSE SAGA", dot: "bg-rose-400 animate-ping", text: "text-rose-300" }
       : { label: "FORWARD COMMIT", dot: "bg-sky-300 animate-ping", text: "text-sky-200" }
     : { label: "STANDBY", dot: "bg-zinc-500", text: "text-zinc-400" };
 
@@ -202,7 +211,7 @@ export function DagExecutionView({
               markerHeight="5"
               orient="auto-start-reverse"
             >
-              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#fbbf24" />
+              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#fb7185" />
             </marker>
           </defs>
 
@@ -218,19 +227,19 @@ export function DagExecutionView({
 
             const isForwardTraveling =
               isSimulating &&
-              activeStepIndex === idx + 1 &&
-              toNode.status !== "compensating" &&
-              toNode.status !== "compensated";
+              !hasRollbackStarted &&
+              activeStepIndex === idx + 1;
 
             const isReverseTraveling =
               isSimulating &&
-              simMode === "rollback" &&
-              (activeStepIndex === idx || fromNode.status === "compensating");
+              hasRollbackStarted &&
+              activeStepIndex === idx;
 
             const isCompensatedEdge =
-              fromNode.status === "compensated" ||
-              toNode.status === "compensated" ||
-              fromNode.status === "compensating";
+              hasRollbackStarted &&
+              (fromNode.status === "compensated" ||
+                toNode.status === "compensated" ||
+                fromNode.status === "compensating");
 
             const isErrorEdge = toNode.status === "error";
 
@@ -243,8 +252,12 @@ export function DagExecutionView({
             let strokeDasharray: string | undefined = "4 4";
             let markerId = "url(#arrow-idle)";
 
-            if (isReverseTraveling || isCompensatedEdge) {
-              strokeColor = isReverseTraveling ? "#fbbf24" : "rgba(217,119,6,0.55)";
+            if (isReverseTraveling) {
+              strokeColor = "#fb7185";
+              strokeDasharray = "5 4";
+              markerId = "url(#arrow-rollback)";
+            } else if (isCompensatedEdge) {
+              strokeColor = "rgba(251,113,133,0.45)";
               strokeDasharray = "5 4";
               markerId = "url(#arrow-rollback)";
             } else if (isForwardTraveling) {
@@ -252,9 +265,9 @@ export function DagExecutionView({
               strokeDasharray = undefined;
               markerId = "url(#arrow-active)";
             } else if (isErrorEdge) {
-              strokeColor = "rgba(251,113,133,0.55)";
+              strokeColor = "rgba(251,113,133,0.6)";
               strokeDasharray = undefined;
-              markerId = "url(#arrow-idle)";
+              markerId = "url(#arrow-rollback)";
             } else if (isCompletedEdge) {
               strokeColor = "rgba(228,228,231,0.55)";
               strokeDasharray = undefined;
@@ -310,10 +323,10 @@ export function DagExecutionView({
                 {/* Traveling Compensation Pulse (Reverse) */}
                 {isReverseTraveling && (
                   <g filter="url(#node-glow)">
-                    <circle r={4.5} fill="#fde68a">
+                    <circle r={4.5} fill="#fda4af">
                       <animateMotion dur="0.75s" repeatCount="indefinite" path={reversePath} />
                     </circle>
-                    <circle r={9} fill="#fbbf24" opacity={0.25}>
+                    <circle r={9} fill="#fb7185" opacity={0.28}>
                       <animateMotion dur="0.75s" repeatCount="indefinite" path={reversePath} />
                     </circle>
                   </g>
