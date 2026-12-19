@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { Play, RotateCcw, AlertTriangle, CheckCircle2 } from "lucide-react";
-import { DagExecution3DView } from "./DagExecution3DView";
+import { DagExecutionView } from "./DagExecutionView";
 
 interface NodeData {
   id: string;
@@ -371,9 +371,9 @@ export function InteractiveWorkflowShowcase() {
 
       {/* Main Interactive Stage */}
       <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[460px]">
-        {/* Left 8 Cols: 3D Model DAG Executing Viewport */}
+        {/* Left 8 Cols: 2D Circular DAG Executing Viewport */}
         <div className="lg:col-span-8 relative flex flex-col justify-between overflow-hidden bg-[#07070a]/95 select-none">
-          <DagExecution3DView
+          <DagExecutionView
             nodes={nodes}
             selectedNodeId={selectedNodeId}
             onSelectNode={setSelectedNodeId}
