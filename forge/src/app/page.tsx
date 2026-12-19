@@ -18,6 +18,7 @@ import {
 import InteractiveWorkflowShowcase from "@/components/InteractiveWorkflowShowcase";
 import OrbitalCarousel from "@/components/OrbitalCarousel";
 import SystemEventsGame from "@/components/SystemEventsGame";
+import mainlogo from "@/lib/icons/mainlogo.png";
 
 // ============================================================================
 // ARCHITECTURAL DATA CONTRACTS
@@ -612,8 +613,12 @@ export default function Home() {
               className="group flex items-center gap-3 cursor-pointer select-none"
               title="Click 3 times to unlock event stream mini-game"
             >
-              <span className="w-6 h-6 border border-zinc-700 bg-zinc-950 flex items-center justify-center font-mono text-xs font-bold text-zinc-300 group-hover:border-white group-hover:text-white transition-colors duration-300">
-                F
+              <span className="w-7 h-7 border border-white/[0.1] bg-gradient-to-b from-white/[0.08] to-white/[0.02] flex items-center justify-center group-hover:border-white/30 transition-colors duration-300">
+                <img
+                  src={mainlogo.src}
+                  alt="Forge Logo"
+                  className="w-4 h-4 object-contain filter drop-shadow-[0_0_8px_rgba(255,255,255,0.2)]"
+                />
               </span>
               <span className="font-mono text-xs tracking-[0.2em] uppercase text-zinc-100 font-semibold group-hover:text-white transition-colors duration-300">
                 Forge
@@ -674,18 +679,6 @@ export default function Home() {
 
           {/* Action CTAs */}
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => {
-                playMechanicalClick(audioCtxRef.current);
-                setIsGameOpen(true);
-              }}
-              className="hidden md:flex items-center gap-1.5 px-3 py-1.5 border border-white/[0.1] hover:border-white/30 text-zinc-400 hover:text-zinc-200 text-xs font-mono tracking-wider transition-all duration-300"
-              title="Launch CDC event stream simulator mini-game"
-            >
-              <span className="w-1.5 h-1.5 bg-zinc-400 rounded-none" />
-              <span>[ Mini-game ]</span>
-            </button>
-
             <Link
               href="/signup"
               className="px-4 py-2 border border-white/[0.1] hover:border-white/30 text-zinc-300 hover:text-white text-xs font-mono tracking-wider transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5"
