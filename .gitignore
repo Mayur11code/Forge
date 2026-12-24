@@ -4,3 +4,10 @@ pp.md
 /forge/docs/
 *TRACKER*.md
 *-tracker.md
+
+# Separate hidden game folders (local-only, excluded from repo)
+/forge/game-design/
+/forge/src/games/
+/forge/src/app/after-hours/
+/forge/src/components/after-hours/
+/forge/src/app/scenario-03/

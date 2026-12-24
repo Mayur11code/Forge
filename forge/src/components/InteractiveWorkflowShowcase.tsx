@@ -112,7 +112,13 @@ const INITIAL_NODES: NodeData[] = [
   },
 ];
 
-export function InteractiveWorkflowShowcase() {
+interface InteractiveWorkflowShowcaseProps {
+  onInspectRollbackFault?: () => void;
+}
+
+export function InteractiveWorkflowShowcase({
+  onInspectRollbackFault,
+}: InteractiveWorkflowShowcaseProps = {}) {
   const [nodes, setNodes] = useState<NodeData[]>(INITIAL_NODES);
   const [selectedNodeId, setSelectedNodeId] = useState<string>("node_trg");
   const [isSimulating, setIsSimulating] = useState(false);
@@ -133,6 +139,16 @@ export function InteractiveWorkflowShowcase() {
   }, []);
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) || nodes[0];
+  const isRollbackFaultInspected =
+    selectedNode.id === "node_act_3" &&
+    simMode === "rollback" &&
+    selectedNode.status === "error";
+
+  useEffect(() => {
+    if (isRollbackFaultInspected) {
+      onInspectRollbackFault?.();
+    }
+  }, [isRollbackFaultInspected, onInspectRollbackFault]);
 
   const appendLog = (msg: string) => {
     setLogMessages((prev) => [msg, ...prev.slice(0, 19)]);
@@ -414,13 +430,13 @@ export function InteractiveWorkflowShowcase() {
                   <span
                     className={
                       selectedNode.status === "success"
-                        ? "text-emerald-400 font-bold"
+                        ? "text-zinc-100 font-bold"
                         : selectedNode.status === "error"
                         ? "text-rose-400 font-bold"
                         : selectedNode.status === "compensating" || selectedNode.status === "compensated"
-                        ? "text-amber-400 font-bold"
+                        ? "text-amber-300 font-bold"
                         : selectedNode.status === "running"
-                        ? "text-cyan-400 font-bold"
+                        ? "text-sky-300 font-bold"
                         : "text-zinc-400"
                     }
                   >
@@ -428,6 +444,12 @@ export function InteractiveWorkflowShowcase() {
                   </span>
                 </div>
               </div>
+
+              {isRollbackFaultInspected && (
+                <div className="p-2.5 border border-amber-200/20 bg-amber-300/[0.04] text-[10px] font-mono text-amber-200/90 leading-relaxed">
+                  {"// margin note: transactions compensate cleanly. people just learn what to carry."}
+                </div>
+              )}
 
               {/* JSON Payload Inspection */}
               <div>

@@ -13,12 +13,19 @@ import {
   ChevronLeft,
   Copy,
   Check,
+  X,
 } from "lucide-react";
 
 import InteractiveWorkflowShowcase from "@/components/InteractiveWorkflowShowcase";
 import OrbitalCarousel from "@/components/OrbitalCarousel";
 import SystemEventsGame from "@/components/SystemEventsGame";
 import mainlogo from "@/lib/icons/mainlogo.png";
+import {
+  TreasureHuntOverlay,
+  HUNT_FRAGMENTS,
+  type FragmentId,
+  type HuntFragment,
+} from "@/components/easter-egg/TreasureHuntModal";
 
 // ============================================================================
 // ARCHITECTURAL DATA CONTRACTS
@@ -363,6 +370,17 @@ export default function Home() {
   // Component States
   const [ambientAudioActive, setAmbientAudioActive] = useState(false);
   const [tapeWarmth, setTapeWarmth] = useState<"33" | "45">("33");
+  const [isTapeDeckUnlocked, setIsTapeDeckUnlocked] = useState(false);
+  const [showTapeUnlockMsg, setShowTapeUnlockMsg] = useState(false);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [scrubTrail, setScrubTrail] = useState<Array<{ x: number; y: number }>>([]);
+  const scrubStateRef = useRef<{
+    active: boolean;
+    anchorX: number;
+    lastDir: -1 | 0 | 1;
+    reversals: number;
+  }>({ active: false, anchorX: 0, lastDir: 0, reversals: 0 });
+  const noiseSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const [selectedDagIndex, setSelectedDagIndex] = useState(0);
   const [activeChapterIndex, setActiveChapterIndex] = useState(0);
   const [currentTimeUTC, setCurrentTimeUTC] = useState<string>("");
@@ -372,6 +390,87 @@ export default function Home() {
   // --- RESTORED SYSTEM EVENTS MINI-GAME STATE ---
   const [isGameOpen, setIsGameOpen] = useState(false);
   const [logoClickCount, setLogoClickCount] = useState(0);
+
+  // --- AFTER-HOURS TREASURE HUNT STATE ---
+  const [foundFragments, setFoundFragments] = useState<FragmentId[]>([]);
+  const [isHuntModalOpen, setIsHuntModalOpen] = useState(false);
+  const [toastFragment, setToastFragment] = useState<HuntFragment | null>(null);
+  const [isHoldingSlowMotion, setIsHoldingSlowMotion] = useState(false);
+  const slowMotionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem("forge_midnight_fragments_v1");
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const valid = parsed.filter((id): id is FragmentId =>
+          HUNT_FRAGMENTS.some((f) => f.id === id)
+        );
+        if (valid.length > 0) {
+          queueMicrotask(() => setFoundFragments(valid));
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const discoverFragment = useCallback((id: FragmentId) => {
+    const fragment = HUNT_FRAGMENTS.find((f) => f.id === id);
+    if (!fragment) return;
+
+    playMechanicalClick(audioCtxRef.current);
+
+    setFoundFragments((prev) => {
+      const alreadyFound = prev.includes(id);
+      const next = alreadyFound ? prev : [...prev, id];
+      if (!alreadyFound && typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(
+            "forge_midnight_fragments_v1",
+            JSON.stringify(next)
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      setToastFragment(fragment);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => {
+        setToastFragment(null);
+      }, 9000);
+
+      if (!alreadyFound && next.length === HUNT_FRAGMENTS.length) {
+        setTimeout(() => setIsHuntModalOpen(true), 650);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSlowMotionPressStart = () => {
+    setIsHoldingSlowMotion(true);
+    if (slowMotionTimerRef.current) clearTimeout(slowMotionTimerRef.current);
+    slowMotionTimerRef.current = setTimeout(() => {
+      setIsHoldingSlowMotion(false);
+      discoverFragment("slow_motion");
+    }, 950);
+  };
+
+  const handleSlowMotionPressEnd = () => {
+    setIsHoldingSlowMotion(false);
+    if (slowMotionTimerRef.current) {
+      clearTimeout(slowMotionTimerRef.current);
+      slowMotionTimerRef.current = null;
+    }
+  };
+
+  const handleInspectRollbackFault = useCallback(() => {
+    discoverFragment("rollback_trace");
+  }, [discoverFragment]);
 
   const handleLogoClick = useCallback(() => {
     playMechanicalClick(audioCtxRef.current);
@@ -473,16 +572,28 @@ export default function Home() {
     draw();
   }, []);
 
-  const toggleAmbientAudio = useCallback(() => {
-    if (typeof window === "undefined") return;
-
-    if (ambientAudioActive) {
-      if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
-        audioCtxRef.current.suspend();
-      }
-      setAmbientAudioActive(false);
-      return;
+  const stopAmbientAudio = useCallback(() => {
+    if (spectrumAnimIdRef.current) {
+      cancelAnimationFrame(spectrumAnimIdRef.current);
+      spectrumAnimIdRef.current = null;
     }
+    if (noiseSourceRef.current) {
+      try {
+        noiseSourceRef.current.stop();
+        noiseSourceRef.current.disconnect();
+      } catch {
+        // ignore if already stopped
+      }
+      noiseSourceRef.current = null;
+    }
+    if (audioCtxRef.current && audioCtxRef.current.state === "running") {
+      audioCtxRef.current.suspend();
+    }
+    setAmbientAudioActive(false);
+  }, []);
+
+  const startAmbientAudio = useCallback(() => {
+    if (typeof window === "undefined") return;
 
     try {
       const AudioCtx =
@@ -495,12 +606,22 @@ export default function Home() {
         audioCtxRef.current.resume();
       }
 
+      if (noiseSourceRef.current) {
+        try {
+          noiseSourceRef.current.stop();
+          noiseSourceRef.current.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+
       const ctx = audioCtxRef.current;
       const noiseBuffer = generateVinylNoiseBuffer(ctx);
 
       const noiseSource = ctx.createBufferSource();
       noiseSource.buffer = noiseBuffer;
       noiseSource.loop = true;
+      noiseSourceRef.current = noiseSource;
 
       const filter = ctx.createBiquadFilter();
       filter.type = "bandpass";
@@ -526,19 +647,136 @@ export default function Home() {
     } catch {
       setAmbientAudioActive(false);
     }
-  }, [ambientAudioActive, tapeWarmth, renderSpectrum]);
+  }, [tapeWarmth, renderSpectrum]);
 
-  const toggleTapeSpeed = () => {
-    const next = tapeWarmth === "33" ? "45" : "33";
-    setTapeWarmth(next);
+  const toggleAmbientAudio = useCallback(() => {
+    if (ambientAudioActive) {
+      stopAmbientAudio();
+      return;
+    }
+    startAmbientAudio();
+  }, [ambientAudioActive, startAmbientAudio, stopAmbientAudio]);
+
+  const setTapeSpeed = (speed: "33" | "45") => {
+    setTapeWarmth(speed);
     if (filterNodeRef.current && audioCtxRef.current) {
       filterNodeRef.current.frequency.setValueAtTime(
-        next === "33" ? 680 : 920,
+        speed === "33" ? 680 : 920,
         audioCtxRef.current.currentTime
       );
     }
     playMechanicalClick(audioCtxRef.current);
   };
+
+  const unlockTapeDeckWithMessage = useCallback(() => {
+    playMechanicalClick(audioCtxRef.current);
+    setIsTapeDeckUnlocked(true);
+    setShowTapeUnlockMsg(true);
+    startAmbientAudio();
+    discoverFragment("tape_booth");
+  }, [startAmbientAudio, discoverFragment]);
+
+  const handleScrubPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isTapeDeckUnlocked) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    scrubStateRef.current = {
+      active: true,
+      anchorX: x,
+      lastDir: 0,
+      reversals: 0,
+    };
+    setIsScrubbing(true);
+    setScrubTrail([{ x, y }]);
+  };
+
+  const handleScrubPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!scrubStateRef.current.active || isTapeDeckUnlocked) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    setScrubTrail((prev) => [...prev.slice(-28), { x, y }]);
+
+    const state = scrubStateRef.current;
+    const deltaX = x - state.anchorX;
+    const SWEEP_THRESHOLD = 18;
+
+    if (Math.abs(deltaX) >= SWEEP_THRESHOLD) {
+      const dir: -1 | 1 = deltaX > 0 ? 1 : -1;
+      if (state.lastDir === 0) {
+        state.lastDir = dir;
+        state.anchorX = x;
+      } else if (dir !== state.lastDir) {
+        state.reversals += 1;
+        state.lastDir = dir;
+        state.anchorX = x;
+
+        // 2 reversals = 3 alternating sweeps (→ ← → or ← → ←)
+        if (state.reversals >= 2) {
+          state.active = false;
+          setIsScrubbing(false);
+          setScrubTrail([]);
+          unlockTapeDeckWithMessage();
+        }
+      } else {
+        // Extend anchor in current sweep direction
+        state.anchorX = x;
+      }
+    }
+  };
+
+  const handleScrubPointerEnd = () => {
+    scrubStateRef.current.active = false;
+    setIsScrubbing(false);
+    setScrubTrail([]);
+  };
+
+  const handleHideTapeDeck = useCallback(() => {
+    playMechanicalClick(audioCtxRef.current);
+    stopAmbientAudio();
+    setIsTapeDeckUnlocked(false);
+    setShowTapeUnlockMsg(false);
+  }, [stopAmbientAudio]);
+
+  // Auto-hide the personalized unlock message after 4.5s
+  useEffect(() => {
+    if (!showTapeUnlockMsg) return;
+    const timeout = setTimeout(() => setShowTapeUnlockMsg(false), 4500);
+    return () => clearTimeout(timeout);
+  }, [showTapeUnlockMsg]);
+
+  // Keyboard shortcut (Shift+T) to reveal/hide the hidden Tape Deck
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.shiftKey && e.key.toLowerCase() === "t") {
+        setIsTapeDeckUnlocked((prev) => {
+          if (prev) {
+            stopAmbientAudio();
+            setShowTapeUnlockMsg(false);
+            return false;
+          }
+          setShowTapeUnlockMsg(true);
+          startAmbientAudio();
+          discoverFragment("tape_booth");
+          return true;
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [startAmbientAudio, stopAmbientAudio, discoverFragment]);
 
   const handleCopyCode = (code: string) => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -579,6 +817,19 @@ export default function Home() {
         isOpen={isGameOpen}
         onClose={() => setIsGameOpen(false)}
         onPlayClickSound={() => playMechanicalClick(audioCtxRef.current)}
+      />
+
+      {/* After-Hours Treasure Hunt Overlay & QR Portal */}
+      <TreasureHuntOverlay
+        isOpen={isHuntModalOpen}
+        onClose={() => setIsHuntModalOpen(false)}
+        foundIds={foundFragments}
+        toastFragment={toastFragment}
+        onOpenModalFromToast={() => {
+          setToastFragment(null);
+          setIsHuntModalOpen(true);
+        }}
+        onDismissToast={() => setToastFragment(null)}
       />
 
       {/* Dynamic Ambient Mouse Spotlight (Direct DOM updated for 144 FPS) */}
@@ -639,42 +890,123 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Sound Deck Controls */}
-          <div className="hidden sm:flex items-center gap-2 border border-white/[0.08] bg-zinc-950/80 px-3 py-1.5 transition-colors duration-300 hover:border-zinc-700">
-            <button
-              onClick={toggleAmbientAudio}
-              className={`flex items-center gap-2 text-[11px] font-mono tracking-wider transition-colors duration-300 ${
-                ambientAudioActive ? "text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
-              }`}
-              title="Toggle analog tape hiss & vinyl warmth"
-            >
-              {ambientAudioActive ? (
-                <Volume2 className="w-3.5 h-3.5 text-zinc-100 transition-transform duration-300" />
-              ) : (
-                <VolumeX className="w-3.5 h-3.5" />
-              )}
-              <span>
-                {ambientAudioActive ? `Tape hiss: ${tapeWarmth} RPM` : "Tape hiss: Muted"}
-              </span>
-            </button>
+          {/* Invisible Swipe-Pattern Tape Deck Easter Egg (same center slot) */}
+          <div className="hidden sm:flex items-center justify-center relative">
+            {!isTapeDeckUnlocked ? (
+              <div
+                onPointerDown={handleScrubPointerDown}
+                onPointerMove={handleScrubPointerMove}
+                onPointerUp={handleScrubPointerEnd}
+                onPointerCancel={handleScrubPointerEnd}
+                aria-hidden="true"
+                className="relative w-56 h-11 select-none touch-none"
+              >
+                {isScrubbing && scrubTrail.length > 1 && (
+                  <svg
+                    viewBox="0 0 224 44"
+                    className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+                  >
+                    <polyline
+                      fill="none"
+                      stroke="rgba(252, 211, 77, 0.45)"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      points={scrubTrail.map((p) => `${p.x},${p.y}`).join(" ")}
+                    />
+                  </svg>
+                )}
+              </div>
+            ) : (
+              <div className="relative flex items-center gap-2.5 border border-white/[0.12] bg-zinc-950/90 backdrop-blur-md px-3 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.65)] animate-in fade-in duration-300">
+                <button
+                  type="button"
+                  onClick={toggleAmbientAudio}
+                  className={`flex items-center gap-2 text-[11px] font-mono tracking-wider transition-colors duration-300 cursor-pointer ${
+                    ambientAudioActive
+                      ? "text-zinc-100"
+                      : "text-zinc-500 hover:text-zinc-300"
+                  }`}
+                  title="Toggle analog tape hiss"
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full transition-colors duration-300 ${
+                      ambientAudioActive
+                        ? "bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.8)] animate-pulse"
+                        : "bg-zinc-600"
+                    }`}
+                  />
+                  {ambientAudioActive ? (
+                    <Volume2 className="w-3.5 h-3.5 text-zinc-200" />
+                  ) : (
+                    <VolumeX className="w-3.5 h-3.5" />
+                  )}
+                  <span className="uppercase tracking-[0.14em] text-[10px]">
+                    {ambientAudioActive ? "Tape Hiss" : "Muted"}
+                  </span>
+                </button>
 
-            {ambientAudioActive && (
-              <canvas
-                ref={canvasRef}
-                width={88}
-                height={14}
-                className="ml-1 border-l border-white/[0.1] pl-2 transition-opacity duration-500"
-              />
+                {ambientAudioActive && (
+                  <canvas
+                    ref={canvasRef}
+                    width={88}
+                    height={14}
+                    className="border-l border-white/[0.08] pl-2.5"
+                  />
+                )}
+
+                <div className="flex items-center border border-white/[0.08] bg-black/50 p-0.5">
+                  {(["33", "45"] as const).map((rpm) => {
+                    const active = tapeWarmth === rpm;
+                    return (
+                      <button
+                        key={rpm}
+                        type="button"
+                        onClick={() => setTapeSpeed(rpm)}
+                        disabled={!ambientAudioActive}
+                        className={`px-1.5 py-0.5 font-mono text-[10px] tracking-wider transition-all duration-200 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                          active
+                            ? "bg-white/[0.12] text-zinc-100"
+                            : "text-zinc-500 hover:text-zinc-300"
+                        }`}
+                        title={`${rpm} RPM playback filter`}
+                      >
+                        {rpm}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsHuntModalOpen(true)}
+                  className="px-2 py-0.5 border border-amber-200/25 bg-amber-300/10 hover:bg-amber-300/20 font-mono text-[10px] tracking-wider text-amber-200 transition-colors cursor-pointer"
+                  title="Revisit unlocked hints & Night Log"
+                >
+                  {foundFragments.length}/{HUNT_FRAGMENTS.length}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleHideTapeDeck}
+                  aria-label="Hide tape deck"
+                  title="Hide tape deck"
+                  className="text-zinc-500 hover:text-zinc-200 transition-colors p-0.5 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+
+                {showTapeUnlockMsg && (
+                  <button
+                    type="button"
+                    onClick={() => setIsHuntModalOpen(true)}
+                    className="absolute left-1/2 -translate-x-1/2 top-full mt-2.5 whitespace-nowrap px-3 py-1.5 border border-amber-300/25 bg-[#09090d]/95 hover:border-amber-200/50 backdrop-blur-xl font-mono text-[10px] tracking-wider text-amber-200/95 shadow-[0_12px_32px_rgba(0,0,0,0.8)] animate-in fade-in duration-300 cursor-pointer"
+                  >
+                    01/04 // Needles remember the tempo — rest your weight on the stillness below.
+                  </button>
+                )}
+              </div>
             )}
-
-            <button
-              onClick={toggleTapeSpeed}
-              disabled={!ambientAudioActive}
-              className="text-[10px] font-mono px-1.5 py-0.5 border border-white/[0.1] text-zinc-500 hover:text-zinc-300 hover:border-zinc-500 disabled:opacity-30 transition-all duration-300 uppercase ml-1"
-              title="Toggle playback EQ filter"
-            >
-              {tapeWarmth}
-            </button>
           </div>
 
           {/* Action CTAs */}
@@ -724,7 +1056,17 @@ export default function Home() {
           <div className="relative z-40 max-w-lg text-center px-6 pointer-events-auto">
             <h1 className="text-4xl sm:text-6xl font-light tracking-[-0.03em] leading-[0.98] text-zinc-100">
               Orchestration <br />
-              <span className="font-serif italic font-normal tracking-tight text-zinc-400 text-3xl sm:text-5xl block mt-2">
+              <span
+                onPointerDown={handleSlowMotionPressStart}
+                onPointerUp={handleSlowMotionPressEnd}
+                onPointerLeave={handleSlowMotionPressEnd}
+                onPointerCancel={handleSlowMotionPressEnd}
+                className={`font-serif italic font-normal tracking-tight text-3xl sm:text-5xl inline-block mt-2 select-none transition-all duration-700 ${
+                  isHoldingSlowMotion
+                    ? "text-amber-200 drop-shadow-[0_0_16px_rgba(252,211,77,0.35)] scale-[0.985]"
+                    : "text-zinc-400"
+                }`}
+              >
                 in slow motion.
               </span>
             </h1>
@@ -811,7 +1153,9 @@ export default function Home() {
 
           {/* Right Column: Live Interactive Workflow Showcase */}
           <div className="lg:col-span-8 flex flex-col items-center">
-            <InteractiveWorkflowShowcase />
+            <InteractiveWorkflowShowcase
+              onInspectRollbackFault={handleInspectRollbackFault}
+            />
           </div>
         </div>
       </section>
@@ -1081,7 +1425,14 @@ export default function Home() {
           <div>
             <div className="font-bold text-zinc-200 uppercase tracking-widest mb-3">Colophon</div>
             <p className="text-zinc-400 leading-relaxed">
-              Designed with late-night aesthetic restraint. Zero pills. Zero oscillating points. Real physics & spatial typography.
+              Designed with{" "}
+              <span
+                onDoubleClick={() => discoverFragment("colophon_rest")}
+                className="select-none transition-colors hover:text-zinc-300"
+              >
+                late-night
+              </span>{" "}
+              aesthetic restraint. Zero pills. Zero oscillating points. Real physics & spatial typography.
             </p>
           </div>
         </div>
